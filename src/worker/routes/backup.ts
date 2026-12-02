@@ -1,7 +1,10 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../types";
 import { requireAuth } from "../middleware/auth";
-import { normalizePlayerTapDelayMs } from "../../../packages/sync-client/src/types";
+import {
+  normalizeMalSettings,
+  normalizePlayerTapDelayMs,
+} from "../../../packages/sync-client/src/types";
 
 export const backupRouter = new Hono<AppEnv>();
 
@@ -320,6 +323,16 @@ backupRouter.post("/sync/import", async (c) => {
         valueJson = JSON.stringify(normalizePlayerTapDelayMs(JSON.parse(valueJson)));
       } catch {
         valueJson = JSON.stringify(normalizePlayerTapDelayMs(valueJson));
+      }
+    } else if (key === "malSettings") {
+      try {
+        const parsed = JSON.parse(valueJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          continue;
+        }
+        valueJson = JSON.stringify(normalizeMalSettings(parsed));
+      } catch {
+        continue;
       }
     }
 

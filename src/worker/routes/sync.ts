@@ -2,7 +2,10 @@ import { Hono } from "hono";
 import type { AppEnv } from "../types";
 import { requireAuth } from "../middleware/auth";
 import { purgeOldTombstones } from "../maintenance";
-import { normalizePlayerTapDelayMs } from "../../../packages/sync-client/src/types";
+import {
+  normalizeMalSettings,
+  normalizePlayerTapDelayMs,
+} from "../../../packages/sync-client/src/types";
 import type {
   AnimeItem,
   ContinueWatchingItem,
@@ -184,6 +187,15 @@ syncRouter.get("/sync/pull", async (c) => {
         sharedSettings[row.key] = normalizePlayerTapDelayMs(JSON.parse(row.value_json));
       } catch {
         sharedSettings[row.key] = normalizePlayerTapDelayMs(row.value_json);
+      }
+    } else if (row.key === "malSettings") {
+      try {
+        const parsed = JSON.parse(row.value_json);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          sharedSettings[row.key] = normalizeMalSettings(parsed);
+        }
+      } catch {
+        // Ignore corrupt malSettings JSON
       }
     } else {
       try {
@@ -713,8 +725,18 @@ syncRouter.post("/sync/push", async (c) => {
       if (DEVICE_LOCAL_SETTING_KEYS.has(key)) {
         continue;
       }
+      if (
+        key === "malSettings" &&
+        (rawValue === null || typeof rawValue !== "object" || Array.isArray(rawValue))
+      ) {
+        continue;
+      }
       const value =
-        key === "playerTapDelayMs" ? normalizePlayerTapDelayMs(rawValue) : rawValue;
+        key === "playerTapDelayMs"
+          ? normalizePlayerTapDelayMs(rawValue)
+          : key === "malSettings"
+          ? normalizeMalSettings(rawValue)
+          : rawValue;
       const serializedValue = JSON.stringify(value);
       if (serializedValue === undefined) {
         continue;

@@ -378,6 +378,11 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                         <Badge variant="info">
                           {device.device_type.toUpperCase()}
                         </Badge>
+                        {device.is_current && (
+                          <Badge variant="success">
+                            SESSIONE ATTUALE
+                          </Badge>
+                        )}
                       </div>
                       <div
                         style={{

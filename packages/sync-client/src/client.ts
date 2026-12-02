@@ -17,7 +17,20 @@ import type {
   TokenExchangeResponse,
   LogoutResponse,
   ProfileItem,
+  CreateProfileRequest,
+  UpdateProfileRequest,
+  ProfileMutationResponse,
+  DeleteProfileResponse,
   SwitchProfileResponse,
+  DeviceType,
+  ListDevicesResponse,
+  UpdateDeviceRequest,
+  UpdateDeviceResponse,
+  RevokeDeviceResponse,
+  DeleteDeviceResponse,
+  PurgeRevokedDevicesResponse,
+  RevokeWebSessionsRequest,
+  RevokeWebSessionsResponse,
 } from "./types";
 
 /**
@@ -32,7 +45,7 @@ export class KuroSyncClient {
     this.deviceToken = options.deviceToken;
   }
 
-  setDeviceToken(token: string): void {
+  setDeviceToken(token?: string): void {
     this.deviceToken = token;
   }
 
@@ -199,6 +212,179 @@ export class KuroSyncClient {
     }
 
     return (await res.json()) as SwitchProfileResponse;
+  }
+
+  /**
+   * Create a new user profile
+   */
+  async createProfile(req: CreateProfileRequest): Promise<ProfileMutationResponse> {
+    const res = await fetch(this.getUrl("/api/profiles"), {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(req),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Create profile");
+    }
+
+    return (await res.json()) as ProfileMutationResponse;
+  }
+
+  /**
+   * Update an existing profile's name or avatar color
+   */
+  async updateProfile(id: string, req: UpdateProfileRequest): Promise<ProfileMutationResponse> {
+    const res = await fetch(this.getUrl(`/api/profiles/${encodeURIComponent(id)}`), {
+      method: "PUT",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(req),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Update profile");
+    }
+
+    return (await res.json()) as ProfileMutationResponse;
+  }
+
+  /**
+   * Delete a profile and all its isolated viewing data
+   */
+  async deleteProfile(id: string): Promise<DeleteProfileResponse> {
+    const res = await fetch(this.getUrl(`/api/profiles/${encodeURIComponent(id)}`), {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Delete profile");
+    }
+
+    return (await res.json()) as DeleteProfileResponse;
+  }
+
+  // --------------------------------------------------------------------------
+  // 2d. Connected Devices & Web Sessions Management
+  // --------------------------------------------------------------------------
+  private getDeviceQuery(options?: {
+    profileId?: string;
+    deviceType?: DeviceType;
+  }): string {
+    const parts: string[] = [];
+    if (options?.profileId && options.profileId.trim().length > 0) {
+      parts.push(`profileId=${encodeURIComponent(options.profileId.trim())}`);
+    }
+    if (options?.deviceType && options.deviceType.trim().length > 0) {
+      parts.push(`deviceType=${encodeURIComponent(options.deviceType.trim())}`);
+    }
+    return parts.length > 0 ? `?${parts.join("&")}` : "";
+  }
+
+  /**
+   * List connected and revoked devices/web sessions (optionally filtered by profileId or deviceType)
+   */
+  async listDevices(options?: {
+    profileId?: string;
+    deviceType?: DeviceType;
+  }): Promise<ListDevicesResponse> {
+    const qs = this.getDeviceQuery(options);
+    const res = await fetch(this.getUrl(`/api/devices${qs}`), {
+      method: "GET",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "List devices");
+    }
+
+    return (await res.json()) as ListDevicesResponse;
+  }
+
+  /**
+   * Rename a connected device/web session or reassign its profile
+   */
+  async updateDevice(id: string, req: UpdateDeviceRequest): Promise<UpdateDeviceResponse> {
+    const res = await fetch(this.getUrl(`/api/devices/${encodeURIComponent(id)}`), {
+      method: "PUT",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(req),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Update device");
+    }
+
+    return (await res.json()) as UpdateDeviceResponse;
+  }
+
+  /**
+   * Revoke an active device/web session (or permanently delete if already revoked)
+   */
+  async revokeDevice(id: string): Promise<RevokeDeviceResponse> {
+    const res = await fetch(this.getUrl(`/api/devices/${encodeURIComponent(id)}`), {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Revoke device");
+    }
+
+    return (await res.json()) as RevokeDeviceResponse;
+  }
+
+  /**
+   * Permanently delete a device/web session record from the database
+   */
+  async deleteDevicePermanently(id: string): Promise<DeleteDeviceResponse> {
+    const res = await fetch(this.getUrl(`/api/devices/${encodeURIComponent(id)}?purge=true`), {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Delete device permanently");
+    }
+
+    return (await res.json()) as DeleteDeviceResponse;
+  }
+
+  /**
+   * Purge all revoked devices/sessions in bulk
+   */
+  async purgeRevokedDevices(options?: {
+    profileId?: string;
+    deviceType?: DeviceType;
+  }): Promise<PurgeRevokedDevicesResponse> {
+    const qs = this.getDeviceQuery(options);
+    const res = await fetch(this.getUrl(`/api/devices/revoked${qs}`), {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Purge revoked devices");
+    }
+
+    return (await res.json()) as PurgeRevokedDevicesResponse;
+  }
+
+  /**
+   * Revoke all active web console sessions (excluding current session unless includeCurrent is true)
+   */
+  async revokeWebSessions(req?: RevokeWebSessionsRequest): Promise<RevokeWebSessionsResponse> {
+    const res = await fetch(this.getUrl("/api/devices/revoke-web"), {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(req || {}),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Revoke web sessions");
+    }
+
+    return (await res.json()) as RevokeWebSessionsResponse;
   }
 
   // --------------------------------------------------------------------------

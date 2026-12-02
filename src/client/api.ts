@@ -69,12 +69,14 @@ export interface ProfileRecord {
 export interface DeviceRecord {
   id: string;
   profile_id: string;
+  profile_name?: string | null;
   name: string;
   device_type: 'tv' | 'mobile' | 'web';
   platform: string;
   last_seen_at: number;
   created_at: number;
   revoked_at: number | null;
+  is_current?: boolean;
 }
 
 export interface ContinueWatchingViewItem {
@@ -436,11 +438,17 @@ export class KuroSyncApi {
   /**
    * Connected Devices
    */
-  public async listDevices(profileId?: string): Promise<{ ok: boolean; devices: DeviceRecord[] }> {
-    const url = profileId
-      ? `/api/devices?profileId=${encodeURIComponent(profileId)}`
-      : '/api/devices';
-    return this.request<{ ok: boolean; devices: DeviceRecord[] }>(url);
+  public async listDevices(
+    profileId?: string,
+    deviceType?: 'tv' | 'mobile' | 'web'
+  ): Promise<{ ok: boolean; devices: DeviceRecord[]; currentDeviceId?: string }> {
+    const params = new URLSearchParams();
+    if (profileId) params.set('profileId', profileId);
+    if (deviceType) params.set('deviceType', deviceType);
+    const qs = params.toString();
+    return this.request<{ ok: boolean; devices: DeviceRecord[]; currentDeviceId?: string }>(
+      `/api/devices${qs ? `?${qs}` : ''}`
+    );
   }
 
   public async revokeDevice(id: string): Promise<{ ok: boolean; revokedId?: string; revokedAt?: number; deletedId?: string; purged?: boolean }> {
@@ -461,13 +469,33 @@ export class KuroSyncApi {
     );
   }
 
-  public async purgeRevokedDevices(profileId?: string): Promise<{ ok: boolean; purgedCount: number }> {
-    const url = profileId
-      ? `/api/devices/revoked?profileId=${encodeURIComponent(profileId)}`
-      : '/api/devices/revoked';
-    return this.request<{ ok: boolean; purgedCount: number }>(url, {
-      method: 'DELETE',
-    });
+  public async purgeRevokedDevices(
+    profileId?: string,
+    deviceType?: 'tv' | 'mobile' | 'web'
+  ): Promise<{ ok: boolean; purgedCount: number }> {
+    const params = new URLSearchParams();
+    if (profileId) params.set('profileId', profileId);
+    if (deviceType) params.set('deviceType', deviceType);
+    const qs = params.toString();
+    return this.request<{ ok: boolean; purgedCount: number }>(
+      `/api/devices/revoked${qs ? `?${qs}` : ''}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  }
+
+  public async revokeWebSessions(options?: {
+    profileId?: string;
+    includeCurrent?: boolean;
+  }): Promise<{ ok: boolean; revokedCount: number; revokedAt: number }> {
+    return this.request<{ ok: boolean; revokedCount: number; revokedAt: number }>(
+      '/api/devices/revoke-web',
+      {
+        method: 'POST',
+        body: JSON.stringify(options || {}),
+      }
+    );
   }
 
   public async updateDevice(

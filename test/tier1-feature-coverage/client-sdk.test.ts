@@ -25,7 +25,12 @@ import {
   PLAYER_TAP_DELAY_VALUES,
   DEFAULT_PLAYER_TAP_DELAY_MS,
   normalizePlayerTapDelayMs,
+  DEFAULT_MAL_SETTINGS,
+  MIN_MAL_WATCHING_THRESHOLD_EPISODES,
+  MAX_MAL_WATCHING_THRESHOLD_EPISODES,
+  normalizeMalSettings,
   type PlayerTapDelayMs,
+  type MalSettings,
   type SharedSettings,
   type LocalStorageState,
   type RemotePullResponse,
@@ -837,6 +842,268 @@ describe("Tier 1: Client SDK & mergeLocalAndRemote (Feature 17, 24-26)", () => {
     );
     expect(localZeroRetained.state.sharedSettings.playerTapDelayMs).toBe(0);
     expect(localZeroRetained.state.sharedSettings.autoplayNext).toBe(true);
+  });
+
+  it("17.16 normalizeMalSettings() normalizes mode, legacy flag, threshold clamping (1..24), and audio preference", () => {
+    expect(normalizeMalSettings(undefined)).toEqual(DEFAULT_MAL_SETTINGS);
+    expect(normalizeMalSettings(null)).toEqual(DEFAULT_MAL_SETTINGS);
+    expect(normalizeMalSettings("invalid")).toEqual(DEFAULT_MAL_SETTINGS);
+    expect(normalizeMalSettings(["episodes"])).toEqual(DEFAULT_MAL_SETTINGS);
+
+    // Legacy fallback when autoSyncMode is absent
+    expect(
+      normalizeMalSettings({
+        autoSyncOnComplete: true,
+        watchingThresholdEnabled: 1 as any,
+        watchingThresholdEpisodes: "50" as any,
+        audioPreference: "sub",
+      })
+    ).toEqual({
+      autoSyncMode: "episodes",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: true,
+      watchingThresholdEpisodes: MAX_MAL_WATCHING_THRESHOLD_EPISODES,
+      audioPreference: "sub",
+    });
+
+    // Explicit mode takes precedence over legacy flag and enforces consistent autoSyncOnComplete
+    expect(
+      normalizeMalSettings({
+        autoSyncMode: "completed_only",
+        autoSyncOnComplete: false,
+        watchingThresholdEnabled: true,
+        watchingThresholdEpisodes: -3,
+        audioPreference: "invalid" as any,
+      })
+    ).toEqual({
+      autoSyncMode: "completed_only",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: true,
+      watchingThresholdEpisodes: MIN_MAL_WATCHING_THRESHOLD_EPISODES,
+      audioPreference: "ask",
+    });
+
+    expect(
+      normalizeMalSettings({
+        autoSyncMode: "off",
+        autoSyncOnComplete: true,
+        watchingThresholdEpisodes: 4.6,
+        audioPreference: "ita",
+      })
+    ).toEqual({
+      autoSyncMode: "off",
+      autoSyncOnComplete: false,
+      watchingThresholdEnabled: false,
+      watchingThresholdEpisodes: 5,
+      audioPreference: "ita",
+    });
+  });
+
+  it("17.17 mergeLocalAndRemote() normalizes sharedSettings.malSettings when present without fabricating absent keys", () => {
+    const legacyMerged = mergeLocalAndRemote(emptyState(), {
+      serverTime: 1000,
+      deltas: {
+        ...emptyDeltas(),
+        sharedSettings: { preferredQuality: "1080p" },
+      },
+      tombstones: [],
+    });
+    expect("malSettings" in legacyMerged.state.sharedSettings).toBe(false);
+
+    const syncedMalMerged = mergeLocalAndRemote(
+      {
+        ...emptyState(),
+        sharedSettings: {
+          preferredQuality: "1080p",
+          malSettings: {
+            autoSyncMode: "episodes",
+            autoSyncOnComplete: true,
+            watchingThresholdEnabled: false,
+            watchingThresholdEpisodes: 2,
+            audioPreference: "sub",
+          },
+        },
+      },
+      {
+        serverTime: 2000,
+        deltas: {
+          ...emptyDeltas(),
+          sharedSettings: {
+            malSettings: {
+              autoSyncMode: "completed_only",
+              autoSyncOnComplete: false,
+              watchingThresholdEnabled: true,
+              watchingThresholdEpisodes: 99,
+              audioPreference: "ita",
+            } as MalSettings,
+          },
+        },
+        tombstones: [],
+      }
+    );
+
+    expect(syncedMalMerged.state.sharedSettings.preferredQuality).toBe("1080p");
+    expect(syncedMalMerged.state.sharedSettings.malSettings).toEqual({
+      autoSyncMode: "completed_only",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: true,
+      watchingThresholdEpisodes: 24,
+      audioPreference: "ita",
+    });
+  });
+
+  it("17.18 KuroSyncClient implements profile mutation and device/web-session management methods", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ url: string; method: string; body?: any; auth?: string }> = [];
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method || "GET";
+      const headers = (init?.headers as Record<string, string>) || {};
+      const parsedBody = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, body: parsedBody, auth: headers["Authorization"] });
+
+      if (url.endsWith("/api/profiles") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            profile: { id: "prof-new", name: "Ospiti", avatarColor: "#3B82F6" },
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.endsWith("/api/profiles/prof-new") && method === "PUT") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            profile: { id: "prof-new", name: "Ospiti 2", avatarColor: "#10B981" },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/profiles/prof-new") && method === "DELETE") {
+        return new Response(JSON.stringify({ ok: true, deletedId: "prof-new" }), { status: 200 });
+      }
+      if (url.includes("/api/devices/revoked") && method === "DELETE") {
+        return new Response(JSON.stringify({ ok: true, purgedCount: 2 }), { status: 200 });
+      }
+      if (url.endsWith("/api/devices/revoke-web") && method === "POST") {
+        return new Response(
+          JSON.stringify({ ok: true, revokedCount: 3, revokedAt: 1700000000000 }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/devices/dev-web-1?purge=true") && method === "DELETE") {
+        return new Response(
+          JSON.stringify({ ok: true, deletedId: "dev-web-1", purged: true }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/devices/dev-web-1") && method === "DELETE") {
+        return new Response(
+          JSON.stringify({ ok: true, revokedId: "dev-web-1", revokedAt: 1700000000000 }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/devices/dev-web-1") && method === "PUT") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            device: {
+              id: "dev-web-1",
+              profile_id: "prof-1",
+              profile_name: "Principale",
+              name: "Browser Ufficio",
+              device_type: "web",
+              platform: "web",
+              last_seen_at: 1700000000000,
+              created_at: 1699999000000,
+              revoked_at: null,
+              is_current: false,
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/api/devices") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            currentDeviceId: "dev-mob-1",
+            devices: [
+              {
+                id: "dev-web-1",
+                profile_id: "prof-1",
+                profile_name: "Principale",
+                name: "Web Session",
+                device_type: "web",
+                platform: "web",
+                last_seen_at: 1700000000000,
+                created_at: 1699999000000,
+                revoked_at: null,
+                is_current: false,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+
+      return new Response(JSON.stringify({ error: "Unhandled test route" }), { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const client = new KuroSyncClient({
+        baseUrl: "https://sync.kurotv.internal/",
+        deviceToken: "mobile_tok_123",
+      });
+
+      const created = await client.createProfile({ name: "Ospiti", avatarColor: "#3B82F6" });
+      expect(created.profile.id).toBe("prof-new");
+
+      const updated = await client.updateProfile("prof-new", {
+        name: "Ospiti 2",
+        avatarColor: "#10B981",
+      });
+      expect(updated.profile.name).toBe("Ospiti 2");
+
+      const devicesRes = await client.listDevices({ profileId: "prof-1", deviceType: "web" });
+      expect(devicesRes.currentDeviceId).toBe("dev-mob-1");
+      expect(devicesRes.devices).toHaveLength(1);
+
+      const renamed = await client.updateDevice("dev-web-1", { name: "Browser Ufficio" });
+      expect(renamed.device.name).toBe("Browser Ufficio");
+
+      const revoked = await client.revokeDevice("dev-web-1");
+      expect(revoked.revokedId).toBe("dev-web-1");
+
+      const purgedOne = await client.deleteDevicePermanently("dev-web-1");
+      expect(purgedOne.purged).toBe(true);
+
+      const purgedMany = await client.purgeRevokedDevices({ deviceType: "web" });
+      expect(purgedMany.purgedCount).toBe(2);
+
+      const bulkWeb = await client.revokeWebSessions({ profileId: "prof-1" });
+      expect(bulkWeb.revokedCount).toBe(3);
+
+      const deletedProf = await client.deleteProfile("prof-new");
+      expect(deletedProf.deletedId).toBe("prof-new");
+
+      expect(calls[0].url).toBe("https://sync.kurotv.internal/api/profiles");
+      expect(calls[0].auth).toBe("Bearer mobile_tok_123");
+      expect(calls[2].url).toBe(
+        "https://sync.kurotv.internal/api/devices?profileId=prof-1&deviceType=web"
+      );
+      expect(calls[5].url).toBe(
+        "https://sync.kurotv.internal/api/devices/dev-web-1?purge=true"
+      );
+      expect(calls[6].url).toBe(
+        "https://sync.kurotv.internal/api/devices/revoked?deviceType=web"
+      );
+      expect(calls[7].url).toBe("https://sync.kurotv.internal/api/devices/revoke-web");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 

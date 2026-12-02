@@ -1,4 +1,5 @@
 import {
+  normalizeMalSettings,
   normalizePlayerTapDelayMs,
   type AnimeItem,
   type ContinueWatchingItem,
@@ -238,6 +239,13 @@ export function mergeLocalAndRemote(
     } else {
       sharedSettings.playerTapDelayMs = normalizePlayerTapDelayMs(rawDelay);
     }
+  }
+  if (
+    "malSettings" in sharedSettings &&
+    sharedSettings.malSettings !== undefined &&
+    sharedSettings.malSettings !== null
+  ) {
+    sharedSettings.malSettings = normalizeMalSettings(sharedSettings.malSettings);
   }
 
   // --------------------------------------------------------------------------

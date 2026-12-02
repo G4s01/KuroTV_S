@@ -685,5 +685,100 @@ describe("Tier 1: Backup Export & Import (Feature 16)", () => {
     expect(pullRes.status).toBe(200);
     expect(pullRes.body.deltas.sharedSettings.preferredQuality).toBe("720p");
     expect("playerTapDelayMs" in pullRes.body.deltas.sharedSettings).toBe(false);
+    expect("malSettings" in pullRes.body.deltas.sharedSettings).toBe(false);
+  });
+
+  it("16.8 malSettings syncs inside sharedSettings with per-profile isolation, normalization, and backup export/import", async () => {
+    await seedAuthContext(
+      env.DB,
+      FIXTURE_PROFILE_SECONDARY.id,
+      FIXTURE_PROFILE_SECONDARY.name,
+      TEST_TOKEN_2
+    );
+    const secondHarness = new TestHarness().setBearerToken(TEST_TOKEN_2);
+
+    // Device on Primary pushes untrusted/partial malSettings (out-of-range threshold + legacy fallback)
+    const pushRes1 = await harness.post<{ ok: boolean }>("/api/sync/push", {
+      sharedSettings: {
+        malSettings: {
+          autoSyncOnComplete: true,
+          watchingThresholdEnabled: true,
+          watchingThresholdEpisodes: 99,
+          audioPreference: "sub",
+        },
+        preferredQuality: "1080p",
+      },
+    });
+    expect(pushRes1.status).toBe(200);
+
+    // Null malSettings in a subsequent push must NOT clobber existing normalized settings
+    const pushNull = await harness.post<{ ok: boolean }>("/api/sync/push", {
+      sharedSettings: {
+        malSettings: null,
+        autoplayNext: true,
+      },
+    });
+    expect(pushNull.status).toBe(200);
+
+    // Push distinct malSettings for secondary profile
+    await secondHarness.post("/api/sync/push", {
+      sharedSettings: {
+        malSettings: {
+          autoSyncMode: "completed_only",
+          watchingThresholdEnabled: false,
+          watchingThresholdEpisodes: 0,
+          audioPreference: "ita",
+        },
+      },
+    });
+
+    const pull1 = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(pull1.status).toBe(200);
+    expect(pull1.body.deltas.sharedSettings.malSettings).toEqual({
+      autoSyncMode: "episodes",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: true,
+      watchingThresholdEpisodes: 24,
+      audioPreference: "sub",
+    });
+    expect(pull1.body.deltas.sharedSettings.autoplayNext).toBe(true);
+
+    const pull2 = await secondHarness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(pull2.status).toBe(200);
+    expect(pull2.body.deltas.sharedSettings.malSettings).toEqual({
+      autoSyncMode: "completed_only",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: false,
+      watchingThresholdEpisodes: 1,
+      audioPreference: "ita",
+    });
+
+    // Full backup export -> wipe DB -> import restores normalized malSettings accurately
+    const exportRes = await harness.get<any>("/api/sync/export");
+    expect(exportRes.status).toBe(200);
+
+    await clearDatabase(env.DB);
+    await ensureSchema(env.DB);
+    await seedAuthContext(env.DB, FIXTURE_PROFILE_PRIMARY.id, FIXTURE_PROFILE_PRIMARY.name, TEST_TOKEN_1);
+
+    const importRes = await harness.post<{ ok: boolean }>("/api/sync/import", exportRes.body);
+    expect(importRes.status).toBe(200);
+    expect(importRes.body.ok).toBe(true);
+
+    const restoredPull1 = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(restoredPull1.status).toBe(200);
+    expect(restoredPull1.body.deltas.sharedSettings.malSettings).toEqual({
+      autoSyncMode: "episodes",
+      autoSyncOnComplete: true,
+      watchingThresholdEnabled: true,
+      watchingThresholdEpisodes: 24,
+      audioPreference: "sub",
+    });
   });
 });

@@ -124,6 +124,82 @@ export function normalizePlayerTapDelayMs(value: unknown): PlayerTapDelayMs {
   return DEFAULT_PLAYER_TAP_DELAY_MS;
 }
 
+export type MalAutoSyncMode = "off" | "episodes" | "completed_only";
+export type MalAudioPreference = "ask" | "sub" | "ita";
+
+export const DEFAULT_MAL_WATCHING_THRESHOLD_EPISODES = 3;
+export const MIN_MAL_WATCHING_THRESHOLD_EPISODES = 1;
+export const MAX_MAL_WATCHING_THRESHOLD_EPISODES = 24;
+
+export interface MalSettings {
+  autoSyncMode: MalAutoSyncMode;
+  autoSyncOnComplete: boolean;
+  watchingThresholdEnabled: boolean;
+  watchingThresholdEpisodes: number;
+  audioPreference: MalAudioPreference;
+}
+
+export const DEFAULT_MAL_SETTINGS: MalSettings = {
+  autoSyncMode: "off",
+  autoSyncOnComplete: false,
+  watchingThresholdEnabled: false,
+  watchingThresholdEpisodes: DEFAULT_MAL_WATCHING_THRESHOLD_EPISODES,
+  audioPreference: "ask",
+};
+
+/**
+ * Normalizes untrusted MyAnimeList app settings so mode, completion fallback flag,
+ * episode threshold (1..24), and audio preference remain consistent across clients.
+ */
+export function normalizeMalSettings(value: unknown): MalSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ...DEFAULT_MAL_SETTINGS };
+  }
+
+  const raw = value as Record<string, unknown>;
+
+  let autoSyncMode: MalAutoSyncMode = DEFAULT_MAL_SETTINGS.autoSyncMode;
+  if (
+    raw.autoSyncMode === "off" ||
+    raw.autoSyncMode === "episodes" ||
+    raw.autoSyncMode === "completed_only"
+  ) {
+    autoSyncMode = raw.autoSyncMode;
+  } else if (typeof raw.autoSyncOnComplete === "boolean") {
+    autoSyncMode = raw.autoSyncOnComplete ? "episodes" : "off";
+  }
+
+  const rawThreshold = raw.watchingThresholdEpisodes;
+  const numericThreshold =
+    typeof rawThreshold === "number"
+      ? rawThreshold
+      : typeof rawThreshold === "string" && rawThreshold.trim().length > 0
+      ? Number(rawThreshold.trim())
+      : NaN;
+
+  const watchingThresholdEpisodes = Number.isFinite(numericThreshold)
+    ? Math.max(
+        MIN_MAL_WATCHING_THRESHOLD_EPISODES,
+        Math.min(MAX_MAL_WATCHING_THRESHOLD_EPISODES, Math.round(numericThreshold))
+      )
+    : DEFAULT_MAL_WATCHING_THRESHOLD_EPISODES;
+
+  const audioPreference: MalAudioPreference =
+    raw.audioPreference === "sub" ||
+    raw.audioPreference === "ita" ||
+    raw.audioPreference === "ask"
+      ? raw.audioPreference
+      : DEFAULT_MAL_SETTINGS.audioPreference;
+
+  return {
+    autoSyncMode,
+    autoSyncOnComplete: autoSyncMode !== "off",
+    watchingThresholdEnabled: Boolean(raw.watchingThresholdEnabled),
+    watchingThresholdEpisodes,
+    audioPreference,
+  };
+}
+
 export interface SharedSettings {
   aniSkipSettings?: AniSkipSettings;
   endingThresholdSeconds?: number;
@@ -135,6 +211,7 @@ export interface SharedSettings {
   historyRetentionDays?: number;
   searchHistoryRetentionDays?: number;
   playerTapDelayMs?: PlayerTapDelayMs | number;
+  malSettings?: MalSettings;
   search_history?: SearchHistoryItem[];
   [key: string]: any;
 }
@@ -328,6 +405,87 @@ export interface SwitchProfileResponse {
   ok: boolean;
   profileId: string;
   profile: ProfileItem;
+}
+
+export interface CreateProfileRequest {
+  name: string;
+  avatarColor?: string;
+}
+
+export interface UpdateProfileRequest {
+  name?: string;
+  avatarColor?: string;
+}
+
+export interface ProfileMutationResponse {
+  ok: boolean;
+  profile: ProfileItem;
+}
+
+export interface DeleteProfileResponse {
+  ok: boolean;
+  deletedId: string;
+}
+
+export type DeviceType = "tv" | "mobile" | "web" | string;
+
+export interface DeviceItem {
+  id: string;
+  profile_id: string;
+  profile_name?: string | null;
+  name: string;
+  device_type: DeviceType;
+  platform: string;
+  last_seen_at: number;
+  created_at: number;
+  revoked_at: number | null;
+  is_current?: boolean;
+}
+
+export interface ListDevicesResponse {
+  ok: boolean;
+  devices: DeviceItem[];
+  currentDeviceId?: string;
+}
+
+export interface UpdateDeviceRequest {
+  name?: string;
+  profileId?: string;
+}
+
+export interface UpdateDeviceResponse {
+  ok: boolean;
+  device: DeviceItem;
+}
+
+export interface RevokeDeviceResponse {
+  ok: boolean;
+  revokedId?: string;
+  revokedAt?: number;
+  deletedId?: string;
+  purged?: boolean;
+}
+
+export interface DeleteDeviceResponse {
+  ok: boolean;
+  deletedId: string;
+  purged: boolean;
+}
+
+export interface PurgeRevokedDevicesResponse {
+  ok: boolean;
+  purgedCount: number;
+}
+
+export interface RevokeWebSessionsRequest {
+  profileId?: string;
+  includeCurrent?: boolean;
+}
+
+export interface RevokeWebSessionsResponse {
+  ok: boolean;
+  revokedCount: number;
+  revokedAt: number;
 }
 
 // ============================================================================

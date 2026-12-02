@@ -423,6 +423,115 @@ describe("Tier 1: Device Listing & Filtering (GET /api/devices)", () => {
     });
     expect(notFoundRes.status).toBe(404);
   });
+
+  it("2.7 Mobile device token can create a profile, inspect web accesses with is_current/profile_name, and revoke/purge web sessions", async () => {
+    const mobileToken = "token-mobile-controller";
+    const mobileId = "dev-mobile-ctrl";
+    const webToken1 = "token-web-session-1";
+    const webId1 = "dev-web-1";
+    const webToken2 = "token-web-session-2";
+    const webId2 = "dev-web-2";
+    const now = Date.now();
+
+    await env.DB.batch([
+      env.DB.prepare(`
+        INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at)
+        VALUES (?, ?, 'Pixel 9 Pro', 'mobile', 'android', ?, ?, ?)
+      `).bind(mobileId, prof1, await sha256Hex(mobileToken), now + 3000, now),
+      env.DB.prepare(`
+        INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at)
+        VALUES (?, ?, 'Web Session Desktop', 'web', 'web', ?, ?, ?)
+      `).bind(webId1, prof1, await sha256Hex(webToken1), now + 2000, now),
+      env.DB.prepare(`
+        INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at)
+        VALUES (?, ?, 'Web Session Laptop', 'web', 'web', ?, ?, ?)
+      `).bind(webId2, prof2, await sha256Hex(webToken2), now + 1000, now),
+    ]);
+
+    const mobileHarness = new TestHarness().setBearerToken(mobileToken);
+    const web1Harness = new TestHarness().setBearerToken(webToken1);
+    const web2Harness = new TestHarness().setBearerToken(webToken2);
+
+    // Mobile creates a new user profile directly
+    const createdProfRes = await mobileHarness.post<{ ok: boolean; profile: any }>("/api/profiles", {
+      name: "Ospiti Casa",
+      avatarColor: "#3B82F6",
+    });
+    expect(createdProfRes.status).toBe(201);
+    expect(createdProfRes.body.profile.name).toBe("Ospiti Casa");
+
+    // Mobile switches directly to newly created profile
+    const switchRes = await mobileHarness.post<{ ok: boolean; profileId: string }>(
+      "/api/auth/switch-profile",
+      { profileId: createdProfRes.body.profile.id }
+    );
+    expect(switchRes.status).toBe(200);
+    expect(switchRes.body.profileId).toBe(createdProfRes.body.profile.id);
+
+    // Filter devices by deviceType=web and inspect is_current & profile_name metadata
+    const webListRes = await mobileHarness.get<{
+      ok: boolean;
+      currentDeviceId: string;
+      devices: any[];
+    }>("/api/devices?deviceType=web");
+    expect(webListRes.status).toBe(200);
+    expect(webListRes.body.currentDeviceId).toBe(mobileId);
+    expect(webListRes.body.devices.every((d) => d.device_type === "web")).toBe(true);
+    const w1 = webListRes.body.devices.find((d) => d.id === webId1);
+    expect(w1?.profile_name).toBe("Profile One");
+    expect(w1?.is_current).toBe(false);
+
+    // Mobile sees is_current = true on itself in unfiltered list
+    const allListRes = await mobileHarness.get<{
+      ok: boolean;
+      currentDeviceId: string;
+      devices: any[];
+    }>("/api/devices");
+    const selfDev = allListRes.body.devices.find((d) => d.id === mobileId);
+    expect(selfDev?.is_current).toBe(true);
+    expect(selfDev?.profile_name).toBe("Ospiti Casa");
+
+    // Combined filter (?profileId=...&deviceType=web)
+    const combinedRes = await mobileHarness.get<{ ok: boolean; devices: any[] }>(
+      `/api/devices?profileId=${prof2}&deviceType=web`
+    );
+    expect(combinedRes.status).toBe(200);
+    expect(combinedRes.body.devices).toHaveLength(1);
+    expect(combinedRes.body.devices[0].id).toBe(webId2);
+
+    // Revoke single web session -> that web token gets 401 while mobile and other web session work
+    const revokeSingleRes = await mobileHarness.delete<{ ok: boolean; revokedId: string }>(
+      `/api/devices/${webId1}`
+    );
+    expect(revokeSingleRes.status).toBe(200);
+    expect(revokeSingleRes.body.revokedId).toBe(webId1);
+    expect((await web1Harness.get("/api/profiles")).status).toBe(401);
+    expect((await web2Harness.get("/api/profiles")).status).toBe(200);
+
+    // Bulk revoke remaining active web sessions from mobile
+    const bulkRevokeWeb = await mobileHarness.post<{
+      ok: boolean;
+      revokedCount: number;
+      revokedAt: number;
+    }>("/api/devices/revoke-web", {});
+    expect(bulkRevokeWeb.status).toBe(200);
+    expect(bulkRevokeWeb.body.revokedCount).toBeGreaterThanOrEqual(1);
+    expect((await web2Harness.get("/api/profiles")).status).toBe(401);
+    expect((await mobileHarness.get("/api/profiles")).status).toBe(200);
+
+    // Purge only revoked web sessions -> mobile device remains untouched
+    const purgeWebRes = await mobileHarness.delete<{ ok: boolean; purgedCount: number }>(
+      "/api/devices/revoked?deviceType=web"
+    );
+    expect(purgeWebRes.status).toBe(200);
+    expect(purgeWebRes.body.purgedCount).toBeGreaterThanOrEqual(2);
+
+    const remainingMobile = await mobileHarness.get<{ ok: boolean; devices: any[] }>(
+      "/api/devices?deviceType=mobile"
+    );
+    expect(remainingMobile.status).toBe(200);
+    expect(remainingMobile.body.devices.some((d) => d.id === mobileId && !d.revoked_at)).toBe(true);
+  });
 });
 
 describe("Tier 1: Public TV Pairing Preview Info (GET /api/pair/info)", () => {
