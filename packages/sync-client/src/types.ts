@@ -249,7 +249,7 @@ export interface DeviceLoginRequest {
   password: string;
   profileId: string;
   deviceName?: string;
-  deviceType?: "mobile" | "tv" | "web" | string;
+  deviceType?: "mobile" | "tv" | "desktop" | "web" | string;
   platform?: string;
 }
 
@@ -265,7 +265,7 @@ export interface DeviceLoginResponse {
 
 export interface PairingStartRequest {
   deviceName: string;
-  deviceType?: "tv" | "mobile" | string;
+  deviceType?: "tv" | "mobile" | "desktop" | string;
   platform?: string;
 }
 
@@ -298,7 +298,7 @@ export interface PairingApproveResponse {
 export interface TokenExchangeRequest {
   token: string;
   deviceName?: string;
-  deviceType?: string;
+  deviceType?: "mobile" | "tv" | "desktop" | string;
   platform?: string;
 }
 
@@ -427,7 +427,7 @@ export interface DeleteProfileResponse {
   deletedId: string;
 }
 
-export type DeviceType = "tv" | "mobile" | "web" | string;
+export type DeviceType = "tv" | "mobile" | "desktop" | "web" | string;
 
 export interface DeviceItem {
   id: string;
@@ -499,6 +499,7 @@ export interface AdminStatsResponse {
       revoked: number;
       mobile: number;
       tv: number;
+      desktop?: number;
       web: number;
     };
     favorites: number;

@@ -9,6 +9,7 @@ import { MobilePairModal } from '../../components/MobilePairModal';
 import {
   TvIcon,
   MobileIcon,
+  DesktopIcon,
   WebIcon,
   TrashIcon,
   RefreshIcon,
@@ -27,16 +28,23 @@ interface DevicesViewProps {
   refreshTrigger?: number;
 }
 
-type DeviceTypeFilter = '' | 'mobile' | 'tv' | 'web';
+type DeviceTypeFilter = '' | 'mobile' | 'tv' | 'desktop' | 'web';
 
-const PLATFORM_ORDER: ReadonlyArray<'mobile' | 'tv' | 'web'> = ['mobile', 'tv', 'web'];
+const PLATFORM_ORDER: ReadonlyArray<'mobile' | 'tv' | 'desktop' | 'web'> = [
+  'mobile',
+  'tv',
+  'desktop',
+  'web',
+];
 
-function platformGroupLabel(type: 'mobile' | 'tv' | 'web'): string {
+function platformGroupLabel(type: 'mobile' | 'tv' | 'desktop' | 'web'): string {
   switch (type) {
     case 'mobile':
       return 'MOBILE (KUROTV_M)';
     case 'tv':
       return 'ANDROID TV (KUROTV_T)';
+    case 'desktop':
+      return 'DESKTOP (KUROTV_D)';
     case 'web':
       return 'WEB CONSOLE';
   }
@@ -237,7 +245,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
       title: 'DISCONNETTI ALTRE SESSIONI WEB',
       message: 'DISCONNETTERE TUTTE LE ALTRE SESSIONI WEB CONSOLE ATTIVE?',
       submessage:
-        'LA SESSIONE CORRENTE SU QUESTO BROWSER E TUTTI GLI SMARTPHONE / ANDROID TV RESTERANNO CONNESSI.',
+        'LA SESSIONE CORRENTE SU QUESTO BROWSER E TUTTI GLI SMARTPHONE / ANDROID TV / CLIENT DESKTOP RESTERANNO CONNESSI.',
       confirmLabel: 'DISCONNETTI ALTRE WEB',
       action: async () => {
         setLoading(true);
@@ -271,6 +279,8 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
         return <TvIcon size={18} color={oledTheme.colors.primary} aria-hidden="true" />;
       case 'mobile':
         return <MobileIcon size={18} color={oledTheme.colors.info} aria-hidden="true" />;
+      case 'desktop':
+        return <DesktopIcon size={18} color={oledTheme.colors.warning} aria-hidden="true" />;
       default:
         return <WebIcon size={18} color={oledTheme.colors.success} aria-hidden="true" />;
     }
@@ -287,7 +297,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
     return map;
   }, [profiles]);
 
-  // Hierarchical grouping: Profile -> Platform (Mobile / TV / Web)
+  // Hierarchical grouping: Profile -> Platform (Mobile / TV / Desktop / Web)
   const groupedActiveProfiles = useMemo(() => {
     const groups = new Map<
       string,
@@ -296,7 +306,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
         profileName: string;
         avatarColor: string;
         totalCount: number;
-        byPlatform: Record<'mobile' | 'tv' | 'web', DeviceRecord[]>;
+        byPlatform: Record<'mobile' | 'tv' | 'desktop' | 'web', DeviceRecord[]>;
       }
     >();
 
@@ -311,13 +321,17 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           profileName,
           avatarColor,
           totalCount: 0,
-          byPlatform: { mobile: [], tv: [], web: [] },
+          byPlatform: { mobile: [], tv: [], desktop: [], web: [] },
         };
         groups.set(device.profile_id, group);
       }
       group.totalCount += 1;
       const bucket =
-        device.device_type === 'mobile' || device.device_type === 'tv' ? device.device_type : 'web';
+        device.device_type === 'mobile' ||
+        device.device_type === 'tv' ||
+        device.device_type === 'desktop'
+          ? device.device_type
+          : 'web';
       group.byPlatform[bucket].push(device);
     }
 
@@ -369,7 +383,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            GERARCHIA PROFILO &gt; PIATTAFORMA (MOBILE, TV, WEB)
+            GERARCHIA PROFILO &gt; PIATTAFORMA (MOBILE, TV, DESKTOP, WEB)
           </p>
         </div>
 
@@ -476,6 +490,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
               { id: '', label: 'TUTTI' },
               { id: 'mobile', label: 'MOBILE' },
               { id: 'tv', label: 'TV' },
+              { id: 'desktop', label: 'DESKTOP' },
               { id: 'web', label: 'WEB' },
             ] as const
           ).map((f) => {
@@ -544,7 +559,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             fontSize: '12px',
           }}
         >
-          NESSUN DISPOSITIVO TROVATO CON I FILTRI CORRENTI. COLLEGA UNO SMARTPHONE O UNA ANDROID TV.
+          NESSUN DISPOSITIVO TROVATO CON I FILTRI CORRENTI. COLLEGA UNO SMARTPHONE, UNA ANDROID TV O UN CLIENT DESKTOP.
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -852,7 +867,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
               type="text"
               value={editDeviceName}
               onChange={(e) => setEditDeviceName(e.target.value)}
-              placeholder="ES. PIXEL 8 PRO, TV SALOTTO"
+              placeholder="ES. PIXEL 8 PRO, TV SALOTTO, ARCH DESKTOP"
               maxLength={50}
               required
               autoFocus

@@ -16,7 +16,8 @@ async function seedProfileAndDevice(options: {
   profileId: string;
   profileName: string;
   token: string;
-  deviceType: "web" | "mobile" | "tv";
+  deviceType: "web" | "mobile" | "tv" | "desktop";
+  platform?: string;
   deviceName: string;
 }): Promise<void> {
   const tokenHash = await sha256Hex(options.token);
@@ -35,7 +36,7 @@ async function seedProfileAndDevice(options: {
       options.profileId,
       options.deviceName,
       options.deviceType,
-      options.deviceType,
+      options.platform ?? options.deviceType,
       tokenHash,
       now,
       now
@@ -46,11 +47,13 @@ async function seedProfileAndDevice(options: {
 const TOKEN_WEB = "kuro_admin_web_token";
 const TOKEN_MOBILE = "kuro_admin_mobile_token";
 const TOKEN_TV = "kuro_admin_tv_token";
+const TOKEN_DESKTOP = "kuro_admin_desktop_token";
 
 describe("Admin Diagnostics, D1 Maintenance & Tombstone Unblocking (/api/admin/*)", () => {
   let webHarness: TestHarness;
   let mobileHarness: TestHarness;
   let tvHarness: TestHarness;
+  let desktopHarness: TestHarness;
   let unauthHarness: TestHarness;
 
   beforeEach(async () => {
@@ -79,10 +82,19 @@ describe("Admin Diagnostics, D1 Maintenance & Tombstone Unblocking (/api/admin/*
       deviceType: "tv",
       deviceName: "Android TV",
     });
+    await seedProfileAndDevice({
+      profileId: "prof-1",
+      profileName: "Principale",
+      token: TOKEN_DESKTOP,
+      deviceType: "desktop",
+      platform: "linux",
+      deviceName: "Arch Linux Desktop",
+    });
 
     webHarness = new TestHarness().setBearerToken(TOKEN_WEB);
     mobileHarness = new TestHarness().setBearerToken(TOKEN_MOBILE);
     tvHarness = new TestHarness().setBearerToken(TOKEN_TV);
+    desktopHarness = new TestHarness().setBearerToken(TOKEN_DESKTOP);
     unauthHarness = new TestHarness();
   });
 
@@ -101,6 +113,18 @@ describe("Admin Diagnostics, D1 Maintenance & Tombstone Unblocking (/api/admin/*
       body: { profileId: "prof-1" },
     });
     expect(resMobileClear.status).toBe(403);
+
+    const resDesktopStats = await desktopHarness.get("/api/admin/stats");
+    expect(resDesktopStats.status).toBe(403);
+
+    const resDesktopMaint = await desktopHarness.post("/api/admin/maintenance");
+    expect(resDesktopMaint.status).toBe(403);
+
+    const resDesktopClear = await desktopHarness.request("/api/admin/tombstones", {
+      method: "DELETE",
+      body: { profileId: "prof-1" },
+    });
+    expect(resDesktopClear.status).toBe(403);
   });
 
   it("returns accurate aggregate counts and executes manual maintenance safely", async () => {
@@ -132,7 +156,11 @@ describe("Admin Diagnostics, D1 Maintenance & Tombstone Unblocking (/api/admin/*
     expect(statsBefore.status).toBe(200);
     expect(statsBefore.body.ok).toBe(true);
     expect(statsBefore.body.counts.profiles).toBe(2);
-    expect(statsBefore.body.counts.devices.active).toBe(3);
+    expect(statsBefore.body.counts.devices.active).toBe(4);
+    expect(statsBefore.body.counts.devices.desktop).toBe(1);
+    expect(statsBefore.body.counts.devices.mobile).toBe(1);
+    expect(statsBefore.body.counts.devices.tv).toBe(1);
+    expect(statsBefore.body.counts.devices.web).toBe(1);
     expect(statsBefore.body.counts.favorites).toBe(1);
     expect(statsBefore.body.counts.tombstones).toEqual({ total: 2, expired: 1 });
     expect(statsBefore.body.counts.pairingCodes).toEqual({ total: 2, pending: 1, expired: 1 });

@@ -47,6 +47,7 @@ adminRouter.get("/admin/stats", async (c) => {
         SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked,
         SUM(CASE WHEN revoked_at IS NULL AND device_type = 'mobile' THEN 1 ELSE 0 END) AS mobile,
         SUM(CASE WHEN revoked_at IS NULL AND device_type = 'tv' THEN 1 ELSE 0 END) AS tv,
+        SUM(CASE WHEN revoked_at IS NULL AND device_type = 'desktop' THEN 1 ELSE 0 END) AS desktop,
         SUM(CASE WHEN revoked_at IS NULL AND device_type = 'web' THEN 1 ELSE 0 END) AS web
       FROM devices
     `),
@@ -88,6 +89,7 @@ adminRouter.get("/admin/stats", async (c) => {
           revoked: toCount(devRow.revoked),
           mobile: toCount(devRow.mobile),
           tv: toCount(devRow.tv),
+          desktop: toCount(devRow.desktop),
           web: toCount(devRow.web),
         },
         favorites: scalar(2),

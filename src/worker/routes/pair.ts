@@ -29,8 +29,20 @@ pairRouter.post("/pair/start", async (c) => {
     return c.json({ error: "deviceName is required and must not be empty" }, 400);
   }
 
-  const normalizedType = deviceType === "mobile" ? "mobile" : "tv";
-  const normalizedPlatform = platform || (normalizedType === "tv" ? "android-tv" : "android");
+  const rawType = typeof deviceType === "string" ? deviceType.trim().toLowerCase() : "";
+  const normalizedType =
+    rawType === "mobile"
+      ? "mobile"
+      : rawType === "desktop"
+      ? "desktop"
+      : "tv";
+  const normalizedPlatform =
+    (typeof platform === "string" && platform.trim().length > 0 ? platform.trim() : "") ||
+    (normalizedType === "tv"
+      ? "android-tv"
+      : normalizedType === "desktop"
+      ? "desktop"
+      : "android");
 
   // Generate unique 6-character code
   let code = generatePairingCode();

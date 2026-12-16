@@ -15,6 +15,50 @@ import { requireAuth } from "../middleware/auth";
 
 export const authRouter = new Hono<AppEnv>();
 
+type ClientDeviceType = "mobile" | "tv" | "desktop";
+
+function normalizeClientDeviceType(
+  raw: unknown,
+  fallback: ClientDeviceType
+): { ok: true; value: ClientDeviceType } | { ok: false } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, value: fallback };
+  }
+  if (typeof raw !== "string") {
+    return { ok: false };
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.length === 0) {
+    return { ok: true, value: fallback };
+  }
+  if (trimmed === "mobile" || trimmed === "tv" || trimmed === "desktop") {
+    return { ok: true, value: trimmed };
+  }
+  return { ok: false };
+}
+
+function defaultDeviceNameForType(type: ClientDeviceType): string {
+  switch (type) {
+    case "desktop":
+      return "KuroTV Desktop";
+    case "tv":
+      return "TV Device";
+    case "mobile":
+      return "Mobile Device";
+  }
+}
+
+function defaultPlatformForType(type: ClientDeviceType): string {
+  switch (type) {
+    case "desktop":
+      return "desktop";
+    case "tv":
+      return "android-tv";
+    case "mobile":
+      return "android";
+  }
+}
+
 // In-memory rate limiting for login attempts (5 requests per minute per IP)
 const loginLimiter = rateLimit({ limit: 5, windowSeconds: 60, prefix: "auth_login" });
 authRouter.use("/login", loginLimiter);
@@ -137,6 +181,23 @@ async function handleDeviceLogin(c: Context<AppEnv>) {
     return c.json({ error: "password and profileId are required" }, 400);
   }
 
+  const deviceTypeCheck = normalizeClientDeviceType(deviceType, "mobile");
+  if (!deviceTypeCheck.ok) {
+    return c.json(
+      { error: "Invalid deviceType: must be 'mobile', 'tv', or 'desktop'" },
+      400
+    );
+  }
+  const resolvedDeviceType = deviceTypeCheck.value;
+  const resolvedDeviceName =
+    typeof deviceName === "string" && deviceName.trim().length > 0
+      ? deviceName.trim()
+      : defaultDeviceNameForType(resolvedDeviceType);
+  const resolvedPlatform =
+    typeof platform === "string" && platform.trim().length > 0
+      ? platform.trim()
+      : defaultPlatformForType(resolvedDeviceType);
+
   let isAuthenticated = false;
   if (c.env.SYNC_ADMIN_SECRET && c.env.SYNC_ADMIN_SECRET.trim().length > 0) {
     isAuthenticated = await timingSafeEqualStrings(password, c.env.SYNC_ADMIN_SECRET);
@@ -188,9 +249,9 @@ async function handleDeviceLogin(c: Context<AppEnv>) {
     .bind(
       deviceId,
       profileId,
-      deviceName || "Mobile Device",
-      deviceType || "mobile",
-      platform || "android",
+      resolvedDeviceName,
+      resolvedDeviceType,
+      resolvedPlatform,
       tokenHash,
       now,
       now
@@ -232,6 +293,27 @@ async function handleCreateQrToken(c: Context<AppEnv>) {
     }
   }
 
+  const qrTypeCheck = normalizeClientDeviceType(body?.deviceType, "mobile");
+  if (!qrTypeCheck.ok) {
+    return c.json(
+      { error: "Invalid deviceType: must be 'mobile', 'tv', or 'desktop'" },
+      400
+    );
+  }
+  const qrDeviceType = qrTypeCheck.value;
+  const qrDeviceName =
+    typeof body?.deviceName === "string" && body.deviceName.trim().length > 0
+      ? body.deviceName.trim()
+      : qrDeviceType === "desktop"
+      ? "KuroTV Desktop"
+      : qrDeviceType === "tv"
+      ? "KuroTV TV"
+      : "KuroTV Mobile";
+  const qrPlatform =
+    typeof body?.platform === "string" && body.platform.trim().length > 0
+      ? body.platform.trim()
+      : defaultPlatformForType(qrDeviceType);
+
   const now = Date.now();
   const ttlMs = 5 * 60 * 1000; // 5 minutes TTL
   const expiresAt = now + ttlMs;
@@ -244,9 +326,9 @@ async function handleCreateQrToken(c: Context<AppEnv>) {
       status, approved_profile_id, issued_device_id,
       raw_device_token_encrypted_or_ephemeral, expires_at, created_at
     )
-    VALUES (?, ?, 'KuroTV Mobile', 'mobile', 'android', 'approved', ?, NULL, NULL, ?, ?)
+    VALUES (?, ?, ?, ?, ?, 'approved', ?, NULL, NULL, ?, ?)
   `)
-    .bind(qrToken, secretHash, targetProfileId, expiresAt, now)
+    .bind(qrToken, secretHash, qrDeviceName, qrDeviceType, qrPlatform, targetProfileId, expiresAt, now)
     .run();
 
   return c.json(
@@ -319,6 +401,36 @@ async function handleExchange(c: Context<AppEnv>) {
     return c.json({ error: "Token non autorizzato" }, 401);
   }
 
+  const recordFallbackType: ClientDeviceType =
+    record.device_type === "desktop" || record.device_type === "tv"
+      ? record.device_type
+      : "mobile";
+  const exchangeTypeCheck = normalizeClientDeviceType(deviceType, recordFallbackType);
+  if (!exchangeTypeCheck.ok) {
+    return c.json(
+      { error: "Invalid deviceType: must be 'mobile', 'tv', or 'desktop'" },
+      400
+    );
+  }
+  const resolvedDeviceType = exchangeTypeCheck.value;
+  const sameTypeAsRecord = record.device_type === resolvedDeviceType;
+  const resolvedDeviceName =
+    typeof deviceName === "string" && deviceName.trim().length > 0
+      ? deviceName.trim()
+      : sameTypeAsRecord && record.device_name
+      ? record.device_name
+      : resolvedDeviceType === "desktop"
+      ? "KuroTV Desktop"
+      : resolvedDeviceType === "tv"
+      ? "KuroTV TV"
+      : record.device_name || "KuroTV Mobile";
+  const resolvedPlatform =
+    typeof platform === "string" && platform.trim().length > 0
+      ? platform.trim()
+      : sameTypeAsRecord && record.platform
+      ? record.platform
+      : defaultPlatformForType(resolvedDeviceType);
+
   // ATOMICALLY consume token: guarantees 100% single-use
   const consumeRes = await c.env.DB.prepare(
     "UPDATE pairing_codes SET status = 'consumed' WHERE code = ? AND status = 'approved'"
@@ -343,9 +455,9 @@ async function handleExchange(c: Context<AppEnv>) {
     .bind(
       deviceId,
       profileId,
-      deviceName || record.device_name || "KuroTV Mobile",
-      deviceType || "mobile",
-      platform || record.platform || "android",
+      resolvedDeviceName,
+      resolvedDeviceType,
+      resolvedPlatform,
       tokenHash,
       now,
       now

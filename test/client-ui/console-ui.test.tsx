@@ -10,6 +10,8 @@ import {
 import { ThemeToggle } from '../../src/client/components/ThemeToggle';
 import { LibraryView } from '../../src/client/views/Dashboard/LibraryView';
 import { SettingsView } from '../../src/client/views/Dashboard/SettingsView';
+import { DevicesView } from '../../src/client/views/Dashboard/DevicesView';
+import { ProfilesView } from '../../src/client/views/Dashboard/ProfilesView';
 import { AppearanceSettingsCard } from '../../src/client/views/Dashboard/settings/AppearanceSettingsCard';
 import { AdminMaintenanceCard } from '../../src/client/views/Dashboard/settings/AdminMaintenanceCard';
 import { MalSyncSettingsCard } from '../../src/client/views/Dashboard/mal/MalSyncSettingsCard';
@@ -265,7 +267,7 @@ describe('Web Console React UI Components (jsdom)', () => {
       generatedAt: Date.now(),
       counts: {
         profiles: 2,
-        devices: { total: 4, active: 3, revoked: 1, mobile: 1, tv: 1, web: 1 },
+        devices: { total: 6, active: 5, revoked: 1, mobile: 1, tv: 1, desktop: 2, web: 1 },
         favorites: 12,
         continueWatching: 3,
         watchHistory: 20,
@@ -288,6 +290,7 @@ describe('Web Console React UI Components (jsdom)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('5 DA PULIRE')).toBeTruthy();
+      expect(screen.getByText('5 (1M/1TV/2D/1W)')).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'ESEGUI PULIZIA MANUTENZIONE' }));
@@ -359,6 +362,157 @@ describe('Web Console React UI Components (jsdom)', () => {
           },
         },
       });
+    });
+  });
+
+  it('DevicesView renders desktop group, desktop filter, and supports profile reassignment for desktop devices', async () => {
+    const listDevicesSpy = vi.spyOn(api, 'listDevices').mockResolvedValue({
+      ok: true,
+      currentDeviceId: 'dev-web-1',
+      devices: [
+        {
+          id: 'dev-desk-linux',
+          profile_id: 'prof-1',
+          profile_name: 'Principale',
+          name: 'Arch Linux Desktop',
+          device_type: 'desktop',
+          platform: 'linux',
+          last_seen_at: 1700000000000,
+          created_at: 1700000000000,
+          revoked_at: null,
+          is_current: false,
+        },
+        {
+          id: 'dev-desk-win',
+          profile_id: 'prof-2',
+          profile_name: 'Salotto',
+          name: 'Windows 11 PC',
+          device_type: 'desktop',
+          platform: 'windows',
+          last_seen_at: 1700000001000,
+          created_at: 1700000001000,
+          revoked_at: null,
+          is_current: false,
+        },
+      ],
+    });
+    const updateDeviceSpy = vi.spyOn(api, 'updateDevice').mockResolvedValue({
+      ok: true,
+      device: {
+        id: 'dev-desk-linux',
+        profile_id: 'prof-2',
+        profile_name: 'Salotto',
+        name: 'Arch Linux Workstation',
+        device_type: 'desktop',
+        platform: 'linux',
+        last_seen_at: 1700000000000,
+        created_at: 1700000000000,
+        revoked_at: null,
+      },
+    });
+
+    render(
+      <ThemeProvider>
+        <DevicesView
+          activeProfileId="prof-1"
+          profiles={[
+            { id: 'prof-1', name: 'Principale', avatarColor: '#E50914', created_at: 1, updated_at: 1 },
+            { id: 'prof-2', name: 'Salotto', avatarColor: '#3B82F6', created_at: 2, updated_at: 2 },
+          ]}
+          onOpenTvPair={() => {}}
+        />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Arch Linux Desktop')).toBeTruthy();
+      expect(screen.getByText('Windows 11 PC')).toBeTruthy();
+    });
+
+    expect(screen.getAllByText('DESKTOP (KUROTV_D) (1)')).toHaveLength(2);
+    expect(screen.getByText('LINUX')).toBeTruthy();
+    expect(screen.getByText('WINDOWS')).toBeTruthy();
+
+    const desktopFilterBtn = screen.getByRole('button', { name: 'DESKTOP' });
+    fireEvent.click(desktopFilterBtn);
+    await waitFor(() => {
+      expect(listDevicesSpy).toHaveBeenCalledWith(undefined, 'desktop');
+    });
+
+    // Edit desktop device -> profile selector must be available for desktop (device_type !== 'web')
+    const editButtons = screen.getAllByRole('button', { name: 'MODIFICA' });
+    fireEvent.click(editButtons[0]);
+
+    const editDialog = await waitFor(() => screen.getByRole('dialog'));
+    const nameInput = within(editDialog).getByLabelText('NOME DISPOSITIVO');
+    const profileSelect = within(editDialog).getByLabelText('PROFILO ASSEGNATO');
+    fireEvent.change(nameInput, { target: { value: 'Arch Linux Workstation' } });
+    fireEvent.change(profileSelect, { target: { value: 'prof-2' } });
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'SALVA' }));
+
+    await waitFor(() => {
+      expect(updateDeviceSpy).toHaveBeenCalledWith('dev-desk-linux', {
+        name: 'Arch Linux Workstation',
+        profileId: 'prof-2',
+      });
+    });
+  });
+
+  it('ProfilesView displays DESKTOP counter in per-profile devices summary strip', async () => {
+    vi.spyOn(api, 'listDevices').mockResolvedValue({
+      ok: true,
+      devices: [
+        {
+          id: 'dev-m1',
+          profile_id: 'prof-1',
+          name: 'Pixel 9',
+          device_type: 'mobile',
+          platform: 'android',
+          last_seen_at: 1000,
+          created_at: 1000,
+          revoked_at: null,
+        },
+        {
+          id: 'dev-d1',
+          profile_id: 'prof-1',
+          name: 'Arch Linux Desktop',
+          device_type: 'desktop',
+          platform: 'linux',
+          last_seen_at: 2000,
+          created_at: 2000,
+          revoked_at: null,
+        },
+        {
+          id: 'dev-d2',
+          profile_id: 'prof-2',
+          name: 'Windows 11 PC',
+          device_type: 'desktop',
+          platform: 'windows',
+          last_seen_at: 3000,
+          created_at: 3000,
+          revoked_at: null,
+        },
+      ],
+    });
+
+    render(
+      <ThemeProvider>
+        <ProfilesView
+          profiles={[
+            { id: 'prof-1', name: 'Principale', avatarColor: '#E50914', created_at: 1, updated_at: 1 },
+            { id: 'prof-2', name: 'Salotto', avatarColor: '#3B82F6', created_at: 2, updated_at: 2 },
+          ]}
+          activeProfileId="prof-1"
+          onRefreshProfiles={async () => {}}
+          onSelectProfile={() => {}}
+          onViewDevices={() => {}}
+        />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('2 ATTIVI (1 MOBILE · 1 DESKTOP)')).toBeTruthy();
+      expect(screen.getByText('1 ATTIVI (1 DESKTOP)')).toBeTruthy();
     });
   });
 });

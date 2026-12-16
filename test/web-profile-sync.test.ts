@@ -112,4 +112,74 @@ describe("Web Console Multi-Profile Content Switching", () => {
       .all();
     expect(primFavs.results).toHaveLength(0);
   });
+
+  it("Desktop session ignores X-Profile-Id, ?profileId=, and body.profileId overrides and uses switch-profile instead", async () => {
+    const desktopToken = "kuro_dev_desktop_isolation_token";
+    const desktopHash = await sha256Hex(desktopToken);
+    const now = Date.now();
+    await env.DB.prepare(`
+      INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at)
+      VALUES ('dev-desk-iso', ?, 'Arch Linux Desktop', 'desktop', 'linux', ?, ?, ?)
+    `)
+      .bind(FIXTURE_PROFILE_PRIMARY.id, desktopHash, now, now)
+      .run();
+
+    const desktopHarness = new TestHarness().setBearerToken(desktopToken);
+
+    // X-Profile-Id and query param pointing to secondary profile must be ignored for desktop
+    const pullHeader = await desktopHarness.get<any>("/api/sync/pull?since=0", {
+      "X-Profile-Id": FIXTURE_PROFILE_SECONDARY.id,
+    });
+    expect(pullHeader.status).toBe(200);
+    expect(pullHeader.body.profile.id).toBe(FIXTURE_PROFILE_PRIMARY.id);
+    expect(pullHeader.body.deltas.favorites[0].title).toBe("Anime Principale");
+
+    const pullQuery = await desktopHarness.get<any>(
+      `/api/sync/pull?since=0&profileId=${FIXTURE_PROFILE_SECONDARY.id}`
+    );
+    expect(pullQuery.status).toBe(200);
+    expect(pullQuery.body.profile.id).toBe(FIXTURE_PROFILE_PRIMARY.id);
+
+    // body.profileId and X-Profile-Id on push must not leak into secondary profile
+    const deskAnime = { ...FIXTURE_ANIME_1, id: "anime-desk-only", title: "Desktop Scoped Anime" };
+    const pushRes = await desktopHarness.post<any>(
+      "/api/sync/push",
+      { profileId: FIXTURE_PROFILE_SECONDARY.id, favorites: [deskAnime] },
+      { "X-Profile-Id": FIXTURE_PROFILE_SECONDARY.id }
+    );
+    expect(pushRes.status).toBe(200);
+
+    const secCheck = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM favorites WHERE profile_id = ? AND anime_id = 'anime-desk-only'"
+    )
+      .bind(FIXTURE_PROFILE_SECONDARY.id)
+      .first<{ cnt: number }>();
+    expect(secCheck?.cnt).toBe(0);
+
+    const primCheck = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM favorites WHERE profile_id = ? AND anime_id = 'anime-desk-only'"
+    )
+      .bind(FIXTURE_PROFILE_PRIMARY.id)
+      .first<{ cnt: number }>();
+    expect(primCheck?.cnt).toBe(1);
+
+    // Cross-profile MAL endpoint must return 403 for desktop
+    const malCross = await desktopHarness.get(
+      `/api/mal/accounts?profileId=${FIXTURE_PROFILE_SECONDARY.id}`
+    );
+    expect(malCross.status).toBe(403);
+
+    // Atomically switching profile via /api/auth/switch-profile changes desktop bound profile
+    const switchRes = await desktopHarness.post<{ ok: boolean; profileId: string }>(
+      "/api/auth/switch-profile",
+      { profileId: FIXTURE_PROFILE_SECONDARY.id }
+    );
+    expect(switchRes.status).toBe(200);
+    expect(switchRes.body.profileId).toBe(FIXTURE_PROFILE_SECONDARY.id);
+
+    const pullAfterSwitch = await desktopHarness.get<any>("/api/sync/pull?since=0");
+    expect(pullAfterSwitch.status).toBe(200);
+    expect(pullAfterSwitch.body.profile.id).toBe(FIXTURE_PROFILE_SECONDARY.id);
+    expect(pullAfterSwitch.body.deltas.favorites[0].title).toBe("Anime Secondario");
+  });
 });

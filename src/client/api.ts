@@ -46,11 +46,13 @@ export interface LoginResponse {
   message?: string;
 }
 
+export type DeviceType = 'tv' | 'mobile' | 'desktop' | 'web';
+
 export interface PairInfoResponse {
   ok: boolean;
   code: string;
   deviceName: string;
-  deviceType: 'tv' | 'mobile';
+  deviceType: 'tv' | 'mobile' | 'desktop';
   platform: string;
   status: 'pending' | 'approved' | 'expired' | 'consumed';
   expiresAt: number;
@@ -71,7 +73,7 @@ export interface DeviceRecord {
   profile_id: string;
   profile_name?: string | null;
   name: string;
-  device_type: 'tv' | 'mobile' | 'web';
+  device_type: DeviceType;
   platform: string;
   last_seen_at: number;
   created_at: number;
@@ -175,6 +177,7 @@ export interface AdminStatsResponse {
       revoked: number;
       mobile: number;
       tv: number;
+      desktop?: number;
       web: number;
     };
     favorites: number;
@@ -509,7 +512,7 @@ export class KuroSyncApi {
    */
   public async listDevices(
     profileId?: string,
-    deviceType?: 'tv' | 'mobile' | 'web'
+    deviceType?: DeviceType
   ): Promise<{ ok: boolean; devices: DeviceRecord[]; currentDeviceId?: string }> {
     const params = new URLSearchParams();
     if (profileId) params.set('profileId', profileId);
@@ -540,7 +543,7 @@ export class KuroSyncApi {
 
   public async purgeRevokedDevices(
     profileId?: string,
-    deviceType?: 'tv' | 'mobile' | 'web'
+    deviceType?: DeviceType
   ): Promise<{ ok: boolean; purgedCount: number }> {
     const params = new URLSearchParams();
     if (profileId) params.set('profileId', profileId);

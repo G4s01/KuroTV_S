@@ -532,6 +532,73 @@ describe("Tier 1: Device Listing & Filtering (GET /api/devices)", () => {
     expect(remainingMobile.status).toBe(200);
     expect(remainingMobile.body.devices.some((d) => d.id === mobileId && !d.revoked_at)).toBe(true);
   });
+
+  it("2.8 Desktop client devices support filtering, rename, profile reassignment, switch-profile, and stay intact after revoke-web", async () => {
+    const desktopToken1 = "token-desktop-linux";
+    const desktopId1 = "dev-desktop-linux";
+    const desktopToken2 = "token-desktop-win-revoked";
+    const desktopId2 = "dev-desktop-win";
+    const now = Date.now();
+
+    await env.DB.batch([
+      env.DB.prepare(`
+        INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at)
+        VALUES (?, ?, 'Arch Linux Desktop', 'desktop', 'linux', ?, ?, ?)
+      `).bind(desktopId1, prof1, await sha256Hex(desktopToken1), now + 1000, now),
+      env.DB.prepare(`
+        INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at, revoked_at)
+        VALUES (?, ?, 'Windows 11 PC', 'desktop', 'windows', ?, ?, ?, ?)
+      `).bind(desktopId2, prof1, await sha256Hex(desktopToken2), now, now, now),
+    ]);
+
+    const desktopHarness = new TestHarness().setBearerToken(desktopToken1);
+
+    // Filter devices by deviceType=desktop
+    const desktopList = await desktopHarness.get<{ ok: boolean; devices: any[]; currentDeviceId: string }>(
+      "/api/devices?deviceType=desktop"
+    );
+    expect(desktopList.status).toBe(200);
+    expect(desktopList.body.currentDeviceId).toBe(desktopId1);
+    expect(desktopList.body.devices).toHaveLength(2);
+    expect(desktopList.body.devices.every((d) => d.device_type === "desktop")).toBe(true);
+    expect(desktopList.body.devices.find((d) => d.id === desktopId1)?.is_current).toBe(true);
+
+    // Rename and reassign profile on desktop device via PUT /api/devices/:id
+    const updateRes = await harness.put<{ ok: boolean; device: any }>(`/api/devices/${desktopId1}`, {
+      name: "Workstation Linux",
+      profileId: prof2,
+    });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.device.name).toBe("Workstation Linux");
+    expect(updateRes.body.device.profile_id).toBe(prof2);
+    expect(updateRes.body.device.profile_name).toBe("Profile Two");
+
+    // Switch profile atomically from desktop session back to prof1
+    const switchRes = await desktopHarness.post<{ ok: boolean; profileId: string }>(
+      "/api/auth/switch-profile",
+      { profileId: prof1 }
+    );
+    expect(switchRes.status).toBe(200);
+    expect(switchRes.body.profileId).toBe(prof1);
+
+    // Revoking web sessions must NOT affect active desktop client
+    const revokeWebRes = await harness.post("/api/devices/revoke-web", { includeCurrent: true });
+    expect(revokeWebRes.status).toBe(200);
+    expect((await desktopHarness.get("/api/profiles")).status).toBe(200);
+
+    // Purge only revoked desktop devices
+    const purgeDeskRes = await desktopHarness.delete<{ ok: boolean; purgedCount: number }>(
+      "/api/devices/revoked?deviceType=desktop"
+    );
+    expect(purgeDeskRes.status).toBe(200);
+    expect(purgeDeskRes.body.purgedCount).toBe(1);
+
+    const remainingDesktop = await desktopHarness.get<{ ok: boolean; devices: any[] }>(
+      "/api/devices?deviceType=desktop"
+    );
+    expect(remainingDesktop.body.devices).toHaveLength(1);
+    expect(remainingDesktop.body.devices[0].id).toBe(desktopId1);
+  });
 });
 
 describe("Tier 1: Public TV Pairing Preview Info (GET /api/pair/info)", () => {

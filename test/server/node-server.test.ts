@@ -61,6 +61,7 @@ describe("Docker / Node.js Self-Hosted Runtime & SQLite Adapter", () => {
         "0002_server_replication_cursor.sql",
         "0003_mal_auth.sql",
         "0004_recovery_key.sql",
+        "0005_desktop_device_type.sql",
       ]);
 
       // Re-running migrations should skip all already applied
@@ -143,7 +144,111 @@ describe("Docker / Node.js Self-Hosted Runtime & SQLite Adapter", () => {
         "0002_server_replication_cursor.sql",
         "0003_mal_auth.sql",
         "0004_recovery_key.sql",
+        "0005_desktop_device_type.sql",
       ]);
+    } finally {
+      db.closeGracefully();
+    }
+  });
+
+  it("runMigrations upgrades a pre-0005 SQLite database preserving existing devices and pairing references while enabling desktop", async () => {
+    const tmp = makeTempDir("kuro-upgrade-0005-");
+    cleanupDirs.push(tmp);
+    const dbPath = path.join(tmp, "pre0005.db");
+
+    const db = new SqliteD1Database(dbPath);
+    try {
+      const preFiles = [
+        "0001_init.sql",
+        "0002_server_replication_cursor.sql",
+        "0003_mal_auth.sql",
+        "0004_recovery_key.sql",
+      ];
+      db.raw.exec(`
+        CREATE TABLE IF NOT EXISTS d1_migrations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT UNIQUE NOT NULL,
+          applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `);
+      for (const file of preFiles) {
+        const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
+        db.raw.exec(sql);
+        db.raw.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(file);
+      }
+
+      const now = Date.now();
+      await db
+        .prepare("INSERT INTO profiles (id, name, avatar_color, created_at, updated_at) VALUES (?, ?, '#E50914', ?, ?)")
+        .bind("prof-legacy", "Principale", now, now)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at) VALUES (?, ?, ?, 'tv', 'android-tv', ?, ?, ?)"
+        )
+        .bind("dev-tv-legacy", "prof-legacy", "Legacy TV", "legacy-tv-hash", now, now)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO pairing_codes (code, pair_secret_hash, device_name, device_type, platform, status, approved_profile_id, issued_device_id, expires_at, created_at) VALUES ('LEG123', 'sec-hash', 'Legacy TV', 'tv', 'android-tv', 'approved', 'prof-legacy', 'dev-tv-legacy', ?, ?)"
+        )
+        .bind(now + 300000, now)
+        .run();
+
+      // Pre-0005 schema must reject 'desktop'
+      await expect(
+        db
+          .prepare(
+            "INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at) VALUES (?, ?, ?, 'desktop', 'linux', ?, ?, ?)"
+          )
+          .bind("dev-desk-pre", "prof-legacy", "Arch Linux", "desk-hash-pre", now, now)
+          .run()
+      ).rejects.toThrow();
+
+      // Apply incremental migration 0005
+      const report = await runMigrations(db, MIGRATIONS_DIR);
+      expect(report.applied).toEqual(["0005_desktop_device_type.sql"]);
+      expect(report.skipped).toEqual(preFiles);
+
+      // Existing device & pairing_codes.issued_device_id reference are preserved
+      const legacyTv = await db
+        .prepare("SELECT id, name, device_type FROM devices WHERE id = ?")
+        .bind("dev-tv-legacy")
+        .first<{ id: string; name: string; device_type: string }>();
+      expect(legacyTv).toEqual({ id: "dev-tv-legacy", name: "Legacy TV", device_type: "tv" });
+
+      const pairingRef = await db
+        .prepare("SELECT issued_device_id FROM pairing_codes WHERE code = 'LEG123'")
+        .first<{ issued_device_id: string | null }>();
+      expect(pairingRef?.issued_device_id).toBe("dev-tv-legacy");
+
+      // Indexes intact
+      const indexes = await db
+        .prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='devices' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC")
+        .all<{ name: string }>();
+      expect(indexes.results.map((r) => r.name)).toEqual([
+        "idx_devices_profile_id",
+        "idx_devices_token_hash",
+      ]);
+
+      // Desktop devices with windows/linux platforms now insert cleanly
+      await db
+        .prepare(
+          "INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at) VALUES (?, ?, ?, 'desktop', 'linux', ?, ?, ?)"
+        )
+        .bind("dev-desk-1", "prof-legacy", "Arch Linux Desktop", "desk-hash-1", now, now)
+        .run();
+      await db
+        .prepare(
+          "INSERT INTO devices (id, profile_id, name, device_type, platform, token_hash, last_seen_at, created_at) VALUES (?, ?, ?, 'desktop', 'windows', ?, ?, ?)"
+        )
+        .bind("dev-desk-2", "prof-legacy", "Windows 11 PC", "desk-hash-2", now, now)
+        .run();
+
+      const desktopCount = await db
+        .prepare("SELECT COUNT(*) AS cnt FROM devices WHERE device_type = 'desktop'")
+        .first<{ cnt: number }>();
+      expect(desktopCount?.cnt).toBe(2);
     } finally {
       db.closeGracefully();
     }

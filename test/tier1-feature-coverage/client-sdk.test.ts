@@ -1105,6 +1105,150 @@ describe("Tier 1: Client SDK & mergeLocalAndRemote (Feature 17, 24-26)", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("17.19 KuroSyncClient supports desktop deviceType ('linux' / 'windows') and admin stats desktop breakdown", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ url: string; method: string; body?: any }> = [];
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method || "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, body });
+
+      if (url.endsWith("/api/auth/device-login")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            deviceToken: "kuro_dev_desktop_tok",
+            deviceId: "dev-desk-1",
+            profile: { id: "p1", name: "Principale" },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/auth/exchange")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            deviceToken: "kuro_dev_desktop_qr_tok",
+            deviceId: "dev-desk-2",
+            profileId: "p1",
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/pair/start")) {
+        return new Response(
+          JSON.stringify({
+            code: "DSK123",
+            pairSecret: "secret_desktop_16ch",
+            expiresIn: 300,
+            verifyUrl: "https://sync.kurotv.internal/pair?code=DSK123",
+          }),
+          { status: 201 }
+        );
+      }
+      if (url.includes("/api/devices/revoked") && method === "DELETE") {
+        return new Response(JSON.stringify({ ok: true, purgedCount: 1 }), { status: 200 });
+      }
+      if (url.includes("/api/devices") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            currentDeviceId: "dev-desk-1",
+            devices: [
+              {
+                id: "dev-desk-1",
+                profile_id: "p1",
+                profile_name: "Principale",
+                name: "Arch Linux Desktop",
+                device_type: "desktop",
+                platform: "linux",
+                last_seen_at: 1700000000000,
+                created_at: 1699999000000,
+                revoked_at: null,
+                is_current: true,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/admin/stats")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            generatedAt: 1700000000000,
+            counts: {
+              profiles: 1,
+              devices: { total: 2, active: 2, revoked: 0, mobile: 0, tv: 0, desktop: 1, web: 1 },
+              favorites: 0,
+              continueWatching: 0,
+              watchHistory: 0,
+              watchProgress: 0,
+              sharedSettings: 0,
+              malAuth: 0,
+              tombstones: { total: 0, expired: 0 },
+              pairingCodes: { total: 0, pending: 0, expired: 0 },
+            },
+            retention: { tombstoneDays: 90, pairingHours: 24 },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const client = new KuroSyncClient({ baseUrl: "https://sync.kurotv.internal" });
+
+      const loginRes = await client.loginDevice({
+        password: "MasterPassword123!",
+        profileId: "p1",
+        deviceName: "Arch Linux Desktop",
+        deviceType: "desktop",
+        platform: "linux",
+      });
+      expect(loginRes.deviceId).toBe("dev-desk-1");
+      expect(calls[0].body.deviceType).toBe("desktop");
+      expect(calls[0].body.platform).toBe("linux");
+
+      const exchRes = await client.exchangeToken({
+        token: "qr_abc",
+        deviceName: "Windows 11 PC",
+        deviceType: "desktop",
+        platform: "windows",
+      });
+      expect(exchRes.deviceId).toBe("dev-desk-2");
+      expect(calls[1].body.deviceType).toBe("desktop");
+      expect(calls[1].body.platform).toBe("windows");
+
+      const pairRes = await client.startTvPairing({
+        deviceName: "Windows 11 PC",
+        deviceType: "desktop",
+        platform: "windows",
+      });
+      expect(pairRes.code).toBe("DSK123");
+      expect(calls[2].body.deviceType).toBe("desktop");
+
+      const devList = await client.listDevices({ deviceType: "desktop" });
+      expect(devList.devices[0].device_type).toBe("desktop");
+      expect(devList.devices[0].platform).toBe("linux");
+      expect(calls[3].url).toBe("https://sync.kurotv.internal/api/devices?deviceType=desktop");
+
+      const purged = await client.purgeRevokedDevices({ deviceType: "desktop" });
+      expect(purged.purgedCount).toBe(1);
+      expect(calls[4].url).toBe(
+        "https://sync.kurotv.internal/api/devices/revoked?deviceType=desktop"
+      );
+
+      const stats = await client.getAdminStats();
+      expect(stats.counts.devices.desktop).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 function emptyState(): LocalStorageState {

@@ -20,6 +20,13 @@ function columnExists(db: SqliteD1Database, tableName: string, columnName: strin
   return rows.some((col) => col.name === columnName);
 }
 
+function devicesAllowsDesktop(db: SqliteD1Database): boolean {
+  const row = db.raw
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'devices'")
+    .get() as { sql?: string } | undefined;
+  return typeof row?.sql === "string" && row.sql.includes("'desktop'");
+}
+
 function seedLegacyMigrationRecords(db: SqliteD1Database, files: string[]): void {
   if (!tableExists(db, "instance_config")) {
     return;
@@ -48,6 +55,12 @@ function seedLegacyMigrationRecords(db: SqliteD1Database, files: string[]): void
     columnExists(db, "instance_config", "recovery_hash")
   ) {
     insert.run("0004_recovery_key.sql");
+  }
+  if (
+    files.includes("0005_desktop_device_type.sql") &&
+    devicesAllowsDesktop(db)
+  ) {
+    insert.run("0005_desktop_device_type.sql");
   }
 }
 

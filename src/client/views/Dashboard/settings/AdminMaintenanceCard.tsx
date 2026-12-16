@@ -67,7 +67,7 @@ export const AdminMaintenanceCard: React.FC = () => {
         { label: 'PROFILI', value: String(c.profiles) },
         {
           label: 'DISPOSITIVI ATTIVI',
-          value: `${c.devices.active} (${c.devices.mobile}M/${c.devices.tv}TV/${c.devices.web}W)`,
+          value: `${c.devices.active} (${c.devices.mobile}M/${c.devices.tv}TV/${c.devices.desktop ?? 0}D/${c.devices.web}W)`,
         },
         { label: 'DISPOSITIVI REVOCATI', value: String(c.devices.revoked) },
         { label: 'PREFERITI', value: String(c.favorites) },

@@ -13,6 +13,7 @@ import {
   LinkIcon,
   MalIcon,
   TvIcon,
+  DesktopIcon,
 } from '../../components/Icons';
 import { api, type DeviceRecord, type MalAccountSummary, type ProfileRecord } from '../../api';
 
@@ -79,12 +80,12 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const deviceStatsByProfile = useMemo(() => {
     const map = new Map<
       string,
-      { active: number; mobile: number; tv: number; web: number; revoked: number }
+      { active: number; mobile: number; tv: number; desktop: number; web: number; revoked: number }
     >();
     for (const d of devices) {
       let bucket = map.get(d.profile_id);
       if (!bucket) {
-        bucket = { active: 0, mobile: 0, tv: 0, web: 0, revoked: 0 };
+        bucket = { active: 0, mobile: 0, tv: 0, desktop: 0, web: 0, revoked: 0 };
         map.set(d.profile_id, bucket);
       }
       if (d.revoked_at) {
@@ -93,6 +94,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         bucket.active += 1;
         if (d.device_type === 'mobile') bucket.mobile += 1;
         else if (d.device_type === 'tv') bucket.tv += 1;
+        else if (d.device_type === 'desktop') bucket.desktop += 1;
         else bucket.web += 1;
       }
     }
@@ -464,13 +466,20 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   active: 0,
                   mobile: 0,
                   tv: 0,
+                  desktop: 0,
                   web: 0,
                   revoked: 0,
                 };
                 const parts: string[] = [];
                 if (stats.mobile > 0) parts.push(`${stats.mobile} MOBILE`);
                 if (stats.tv > 0) parts.push(`${stats.tv} TV`);
+                if (stats.desktop > 0) parts.push(`${stats.desktop} DESKTOP`);
                 if (stats.web > 0) parts.push(`${stats.web} WEB`);
+                const onlyDesktopActive =
+                  stats.desktop > 0 &&
+                  stats.mobile === 0 &&
+                  stats.tv === 0 &&
+                  stats.web === 0;
                 const summaryText =
                   stats.active > 0
                     ? `${stats.active} ATTIVI (${parts.join(' · ')})`
@@ -494,11 +503,20 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-                      <TvIcon
-                        size={15}
-                        color={stats.active > 0 ? oledTheme.colors.success : oledTheme.colors.textMuted}
-                        aria-hidden="true"
-                      />
+                      {!onlyDesktopActive && (
+                        <TvIcon
+                          size={15}
+                          color={stats.active > 0 ? oledTheme.colors.success : oledTheme.colors.textMuted}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {stats.desktop > 0 && (
+                        <DesktopIcon
+                          size={15}
+                          color={oledTheme.colors.warning}
+                          aria-hidden="true"
+                        />
+                      )}
                       <span
                         style={{
                           color: stats.active > 0 ? oledTheme.colors.text : oledTheme.colors.textMuted,

@@ -23,7 +23,7 @@ export interface ProfileRecord {
   updated_at: number;
 }
 
-export type DeviceType = 'mobile' | 'tv' | 'web';
+export type DeviceType = 'mobile' | 'tv' | 'web' | 'desktop';
 
 export interface DeviceRecord {
   id: string;
@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS devices (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  device_type TEXT NOT NULL CHECK(device_type IN ('mobile', 'tv', 'web')),
+  device_type TEXT NOT NULL CHECK(device_type IN ('mobile', 'tv', 'web', 'desktop')),
   platform TEXT NOT NULL,
   token_hash TEXT NOT NULL UNIQUE,
   last_seen_at INTEGER NOT NULL,

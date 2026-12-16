@@ -817,4 +817,156 @@ describe("Tier 1: Smartphone Quick Login & Deep Link (Feature 11)", () => {
 
     expect([400, 401, 404, 410]).toContain(res.status);
   });
+
+  it("11.7 POST /api/auth/device-login supports desktop client (linux & windows), fallback deviceName, and rejects web/invalid deviceType", async () => {
+    const masterPassword = "DesktopMasterPassword123!";
+    await seedInstanceConfig(env.DB, masterPassword);
+    const profileId = await seedProfile(env.DB, "prof-desktop-1", "Desktop User");
+
+    // 1. Arch Linux Desktop with explicit name & linux platform
+    const linuxRes = await harness.post<{
+      ok: boolean;
+      deviceToken: string;
+      deviceId: string;
+      profile: { id: string; name: string };
+    }>("/api/auth/device-login", {
+      password: masterPassword,
+      deviceName: "Arch Linux Desktop",
+      deviceType: "desktop",
+      platform: "linux",
+      profileId,
+    });
+    expect(linuxRes.status).toBe(200);
+    expect(linuxRes.body.ok).toBe(true);
+    expect(linuxRes.body.deviceToken).toMatch(/^kuro_dev_/);
+
+    const linuxRow = await env.DB.prepare("SELECT * FROM devices WHERE id = ?")
+      .bind(linuxRes.body.deviceId)
+      .first<any>();
+    expect(linuxRow.name).toBe("Arch Linux Desktop");
+    expect(linuxRow.device_type).toBe("desktop");
+    expect(linuxRow.platform).toBe("linux");
+
+    // 2. Windows client omitting deviceName -> falls back to "KuroTV Desktop"
+    const winRes = await harness.post<{
+      ok: boolean;
+      deviceToken: string;
+      deviceId: string;
+    }>("/api/auth/device-login", {
+      password: masterPassword,
+      deviceType: "desktop",
+      platform: "windows",
+      profileId,
+    });
+    expect(winRes.status).toBe(200);
+    const winRow = await env.DB.prepare("SELECT * FROM devices WHERE id = ?")
+      .bind(winRes.body.deviceId)
+      .first<any>();
+    expect(winRow.name).toBe("KuroTV Desktop");
+    expect(winRow.device_type).toBe("desktop");
+    expect(winRow.platform).toBe("windows");
+
+    // 3. Rejects 'web' and unsupported deviceType with 400
+    const webRes = await harness.post("/api/auth/device-login", {
+      password: masterPassword,
+      deviceType: "web",
+      profileId,
+    });
+    expect(webRes.status).toBe(400);
+
+    const badRes = await harness.post("/api/auth/device-login", {
+      password: masterPassword,
+      deviceType: "smartwatch",
+      profileId,
+    });
+    expect(badRes.status).toBe(400);
+  });
+
+  it("11.8 POST /api/auth/exchange supports QR token exchange for desktop (windows/linux) and desktop can approve TV pairing", async () => {
+    const masterPassword = "DesktopQrPassword123!";
+    await seedInstanceConfig(env.DB, masterPassword);
+    const profileId = await seedProfile(env.DB, "prof-desktop-qr", "Desktop QR");
+
+    // Log in as web session to mint QR token
+    const webLogin = await harness.post<{ token: string }>("/api/auth/login", {
+      password: masterPassword,
+    });
+    harness.setBearerToken(webLogin.body.token);
+
+    const qrRes = await harness.post<{ ok: boolean; qrToken: string }>("/api/auth/qr-token", {
+      profileId,
+    });
+    expect(qrRes.status).toBe(201);
+
+    // Invalid deviceType ('web') on exchange must return 400 WITHOUT consuming the QR token
+    harness.clearAuth();
+    const invalidExchange = await harness.post("/api/auth/exchange", {
+      token: qrRes.body.qrToken,
+      deviceType: "web",
+      platform: "windows",
+    });
+    expect(invalidExchange.status).toBe(400);
+
+    // Desktop Windows 11 PC exchanges the single-use QR token
+    const exchangeDesktop = await harness.post<{
+      ok: boolean;
+      deviceToken: string;
+      deviceId: string;
+      profileId: string;
+    }>("/api/auth/exchange", {
+      token: qrRes.body.qrToken,
+      deviceName: "Windows 11 PC",
+      deviceType: "desktop",
+      platform: "windows",
+    });
+    expect(exchangeDesktop.status).toBe(200);
+    expect(exchangeDesktop.body.ok).toBe(true);
+    expect(exchangeDesktop.body.profileId).toBe(profileId);
+
+    const desktopRow = await env.DB.prepare("SELECT * FROM devices WHERE id = ?")
+      .bind(exchangeDesktop.body.deviceId)
+      .first<any>();
+    expect(desktopRow.name).toBe("Windows 11 PC");
+    expect(desktopRow.device_type).toBe("desktop");
+    expect(desktopRow.platform).toBe("windows");
+
+    // Desktop token can approve a TV pairing code (POST /api/pair/approve)
+    const tvPairStart = await harness.post<{ code: string; pairSecret: string }>("/api/pair/start", {
+      deviceName: "Bedroom Android TV",
+      deviceType: "tv",
+      platform: "android-tv",
+    });
+    expect(tvPairStart.status).toBe(201);
+
+    harness.setBearerToken(exchangeDesktop.body.deviceToken);
+    const approveRes = await harness.post<{ ok: boolean; deviceId: string }>("/api/pair/approve", {
+      code: tvPairStart.body.code,
+      profileId,
+      deviceLabel: "TV Approvata da Desktop",
+    });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.ok).toBe(true);
+
+    harness.clearAuth();
+    harness.setPairSecret(tvPairStart.body.pairSecret);
+    const pollRes = await harness.get<{ status: string; deviceToken: string }>(
+      `/api/pair/status?code=${tvPairStart.body.code}`
+    );
+    expect(pollRes.status).toBe(200);
+    expect(pollRes.body.status).toBe("approved");
+    expect(pollRes.body.deviceToken).toMatch(/^kuro_tv_/);
+
+    // POST /api/pair/start also accepts deviceType: 'desktop'
+    harness.clearAuth();
+    const desktopPairStart = await harness.post<{ code: string }>("/api/pair/start", {
+      deviceName: "Arch Linux Desktop",
+      deviceType: "desktop",
+      platform: "linux",
+    });
+    expect(desktopPairStart.status).toBe(201);
+    const pairRec = await env.DB.prepare("SELECT device_type, platform FROM pairing_codes WHERE code = ?")
+      .bind(desktopPairStart.body.code)
+      .first<{ device_type: string; platform: string }>();
+    expect(pairRec).toEqual({ device_type: "desktop", platform: "linux" });
+  });
 });
