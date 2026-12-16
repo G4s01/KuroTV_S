@@ -48,9 +48,20 @@ jobs:
         run: npx wrangler deploy --dry-run
 
   docker:
-    name: Build & Publish Docker Image
+    name: Build Image (${{ matrix.platform }})
     needs: verify
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    if: github.event_name != 'pull_request' || matrix.arch == 'amd64'
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
@@ -64,12 +75,10 @@ jobs:
           IMAGE_REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           echo "image=ghcr.io/${IMAGE_REPO}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up QEMU
-        if: github.event_name != 'pull_request'
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
+      - name: Set up Docker Buildx (native daemon driver)
         uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
 
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
@@ -79,7 +88,48 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Docker metadata (tags & OCI labels)
+      - name: Extract Docker metadata (OCI labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.prep.outputs.image }}
+          tags: |
+            type=raw,value=build-${{ github.sha }}-${{ matrix.arch }}
+
+      - name: Build and push native architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.prep.outputs.image }}:build-${{ github.sha }}-${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NODE_BASE_IMAGE=public.ecr.aws/docker/library/node:24-alpine
+
+  merge:
+    name: Publish Multi-Arch Manifest
+    needs: docker
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Normalize lowercase GHCR image name
+        id: prep
+        run: |
+          IMAGE_REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${IMAGE_REPO}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags)
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -91,13 +141,14 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: ${{ github.event_name != 'pull_request' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Create and push multi-arch manifest list
+        run: |
+          TAG_ARGS=()
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then
+              TAG_ARGS+=(--tag "$tag")
+            fi
+          done <<< "${{ steps.meta.outputs.tags }}"
+          docker buildx imagetools create "${TAG_ARGS[@]}" \
+            "${{ steps.prep.outputs.image }}:build-${{ github.sha }}-amd64" \
+            "${{ steps.prep.outputs.image }}:build-${{ github.sha }}-arm64"

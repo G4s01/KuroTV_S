@@ -1,6 +1,6 @@
-# syntax=docker/dockerfile:1
+ARG NODE_BASE_IMAGE=node:24-alpine
 
-FROM node:24-alpine AS builder
+FROM ${NODE_BASE_IMAGE} AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -14,7 +14,7 @@ COPY public ./public
 
 RUN npm run build:docker
 
-FROM node:24-alpine AS runner
+FROM ${NODE_BASE_IMAGE} AS runner
 WORKDIR /app
 
 RUN apk add --no-cache su-exec
