@@ -8,8 +8,8 @@
   ],
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && npm run build --workspace=packages/sync-client",
-    "build:client": "vite build --config vite.client.config.ts && npm run build --workspace=packages/sync-client",
+    "build": "npm run build --workspace=packages/sync-client && vite build",
+    "build:client": "npm run build --workspace=packages/sync-client && vite build --config vite.client.config.ts",
     "build:server": "vite build --config vite.server.config.ts",
     "build:docker": "npm run build:client && npm run build:server",
     "start:docker": "node dist/server/index.mjs",
