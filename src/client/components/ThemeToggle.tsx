@@ -45,7 +45,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'compact' })
             color={theme === 'dark' ? oledTheme.colors.primary : oledTheme.colors.info}
             aria-hidden="true"
           />
-          <span>SCURO OLED</span>
+          <span>SCURO</span>
         </button>
 
         <button
@@ -72,14 +72,13 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'compact' })
             color={theme === 'light' ? oledTheme.colors.primary : oledTheme.colors.warning}
             aria-hidden="true"
           />
-          <span>CHIARO ALTO CONTRASTO</span>
+          <span>CHIARO</span>
         </button>
       </div>
     );
   }
 
-  const nextLabel = theme === 'dark' ? 'CHIARO' : 'OLED';
-  const ariaLabel = theme === 'dark' ? 'PASSA AL TEMA CHIARO ALTO CONTRASTO' : 'PASSA AL TEMA SCURO OLED';
+  const ariaLabel = theme === 'dark' ? 'PASSA AL TEMA CHIARO' : 'PASSA AL TEMA SCURO';
 
   return (
     <Button
@@ -89,15 +88,14 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'compact' })
       onClick={toggleTheme}
       title={ariaLabel}
       aria-label={ariaLabel}
+      style={{ padding: '6px 8px' }}
       icon={
         theme === 'dark' ? (
-          <SunIcon size={14} color={oledTheme.colors.warning} aria-hidden="true" />
+          <SunIcon size={15} color={oledTheme.colors.warning} aria-hidden="true" />
         ) : (
-          <MoonIcon size={14} color={oledTheme.colors.info} aria-hidden="true" />
+          <MoonIcon size={15} color={oledTheme.colors.info} aria-hidden="true" />
         )
       }
-    >
-      {nextLabel}
-    </Button>
+    />
   );
 };

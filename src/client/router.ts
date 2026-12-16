@@ -7,6 +7,15 @@ export type LibraryTab =
   | 'progress'
   | 'searches';
 
+export type SettingsSection =
+  | 'hub'
+  | 'appearance'
+  | 'player'
+  | 'source'
+  | 'retention'
+  | 'database'
+  | 'security';
+
 export type AppRoute =
   | { kind: 'pair'; code: string }
   | { kind: 'mal-callback'; search: string }
@@ -14,6 +23,7 @@ export type AppRoute =
       kind: 'dashboard';
       tab: DashboardTab;
       libraryTab: LibraryTab;
+      settingsSection?: SettingsSection;
       canonicalPath: string;
     };
 
@@ -36,6 +46,16 @@ const LIBRARY_SUBTAB_PATHS: Record<LibraryTab, string> = {
   searches: '/library/searches',
 };
 
+const SETTINGS_SECTION_PATHS: Record<SettingsSection, string> = {
+  hub: '/settings',
+  appearance: '/settings/appearance',
+  player: '/settings/player',
+  source: '/settings/source',
+  retention: '/settings/retention',
+  database: '/settings/database',
+  security: '/settings/security',
+};
+
 export function normalizePathname(pathname: string): string {
   const trimmed = (pathname || '/').trim();
   if (!trimmed || trimmed === '/') return '/';
@@ -53,9 +73,16 @@ export function isMalCallbackPathname(pathname: string): boolean {
   return lower === '/mal-callback' || lower.startsWith('/mal-callback/');
 }
 
-export function getDashboardTabPath(tab: DashboardTab, libraryTab?: LibraryTab): string {
+export function getDashboardTabPath(
+  tab: DashboardTab,
+  libraryTab?: LibraryTab,
+  settingsSection?: SettingsSection
+): string {
   if (tab === 'library' && libraryTab) {
     return LIBRARY_SUBTAB_PATHS[libraryTab];
+  }
+  if (tab === 'settings' && settingsSection) {
+    return SETTINGS_SECTION_PATHS[settingsSection];
   }
   return DASHBOARD_TAB_PATHS[tab];
 }
@@ -169,6 +196,70 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
     };
   }
 
+  if (lower === '/settings/appearance' || lower === '/settings/aspetto') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'appearance',
+      canonicalPath: '/settings/appearance',
+    };
+  }
+
+  if (lower === '/settings/player') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'player',
+      canonicalPath: '/settings/player',
+    };
+  }
+
+  if (lower === '/settings/source' || lower === '/settings/sorgente') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'source',
+      canonicalPath: '/settings/source',
+    };
+  }
+
+  if (lower === '/settings/retention' || lower === '/settings/privacy') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'retention',
+      canonicalPath: '/settings/retention',
+    };
+  }
+
+  if (
+    lower === '/settings/database' ||
+    lower === '/settings/maintenance' ||
+    lower === '/settings/manutenzione'
+  ) {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'database',
+      canonicalPath: '/settings/database',
+    };
+  }
+
+  if (lower === '/settings/security' || lower === '/settings/sicurezza') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'security',
+      canonicalPath: '/settings/security',
+    };
+  }
+
   if (lower === '/backup') {
     return {
       kind: 'dashboard',
@@ -207,6 +298,12 @@ export function getRouteTitle(route: AppRoute): string {
     case 'mal':
       return 'MYANIMELIST — KUROSYNC';
     case 'settings':
+      if (route.settingsSection === 'appearance') return 'ASPETTO — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'player') return 'PLAYER & ANISKIP — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'source') return 'SORGENTE ANIMEWORLD — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'retention') return 'PRIVACY & RETENTION — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'database') return 'DATABASE & MANUTENZIONE — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'security') return 'SICUREZZA & ACCESSO — IMPOSTAZIONI — KUROSYNC';
       return 'IMPOSTAZIONI — KUROSYNC';
     case 'backup':
       return 'BACKUP — KUROSYNC';

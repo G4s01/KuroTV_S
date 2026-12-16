@@ -31,6 +31,7 @@ import {
   isPlainLeftClick,
   parseAppRoute,
   type DashboardTab,
+  type SettingsSection,
 } from './router';
 import {
   api,
@@ -100,6 +101,8 @@ export const App: React.FC = () => {
       : 'library';
   const activeLibraryTab =
     route.kind === 'dashboard' ? route.libraryTab : 'continue_watching';
+  const activeSettingsSection: SettingsSection =
+    route.kind === 'dashboard' ? route.settingsSection ?? 'hub' : 'hub';
   const pairCodeParam = route.kind === 'pair' ? route.code : '';
 
   useEffect(() => {
@@ -534,6 +537,10 @@ export const App: React.FC = () => {
             profiles={profiles}
             activeProfileId={activeProfileId}
             onSelectProfile={handleSelectProfile}
+            activeSection={activeSettingsSection}
+            onSelectSection={(section) =>
+              navigate(getDashboardTabPath('settings', undefined, section))
+            }
           />
         )}
         {activeTab === 'backup' && (

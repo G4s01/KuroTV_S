@@ -27,7 +27,7 @@ export const Button: React.FC<ButtonProps> = ({
   const isDisabled = disabled || loading;
 
   let bg: string = oledTheme.colors.primary;
-  let textColor: string = '#FFFFFF';
+  let textColor: string = oledTheme.colors.primaryInk;
   let borderColor: string = oledTheme.colors.primary;
 
   switch (variant) {
@@ -37,7 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
         : isHovered && !isDisabled
         ? oledTheme.colors.primaryHover
         : oledTheme.colors.primary;
-      textColor = '#FFFFFF';
+      textColor = oledTheme.colors.primaryInk;
       borderColor = bg;
       break;
     case 'secondary':

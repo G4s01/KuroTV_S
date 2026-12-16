@@ -1,13 +1,103 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 /**
- * KuroSync Dual-Theme Design System (OLED Dark & High-Contrast Light).
+ * KuroSync Dual-Theme Design System (Dark & High-Contrast Light) with customizable accents.
  * Backed by CSS custom properties (`--ks-*`) declared in `index.html`.
  */
 
 export type ThemeMode = 'dark' | 'light';
 
+export type AccentId =
+  | 'crimson'
+  | 'blue'
+  | 'emerald'
+  | 'purple'
+  | 'amber'
+  | 'pink'
+  | 'cyan';
+
+export interface AccentPreset {
+  id: AccentId;
+  label: string;
+  darkHex: string;
+  lightHex: string;
+  darkInk: '#FFFFFF' | '#09090B';
+  lightInk: '#FFFFFF' | '#09090B';
+}
+
 export const THEME_STORAGE_KEY = 'kurosync-theme';
+export const ACCENT_STORAGE_KEY = 'kurosync-accent';
+export const DEFAULT_ACCENT: AccentId = 'crimson';
+
+export const ACCENT_PRESETS: ReadonlyArray<AccentPreset> = [
+  {
+    id: 'crimson',
+    label: 'ROSSO',
+    darkHex: '#E50914',
+    lightHex: '#C80711',
+    darkInk: '#FFFFFF',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'blue',
+    label: 'BLU',
+    darkHex: '#3B82F6',
+    lightHex: '#1D4ED8',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'emerald',
+    label: 'SMERALDO',
+    darkHex: '#10B981',
+    lightHex: '#047857',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'purple',
+    label: 'VIOLA',
+    darkHex: '#A855F7',
+    lightHex: '#7E22CE',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'amber',
+    label: 'AMBRA',
+    darkHex: '#F59E0B',
+    lightHex: '#B45309',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'pink',
+    label: 'ROSA',
+    darkHex: '#EC4899',
+    lightHex: '#BE185D',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+  {
+    id: 'cyan',
+    label: 'CIANO',
+    darkHex: '#06B6D4',
+    lightHex: '#0E7490',
+    darkInk: '#09090B',
+    lightInk: '#FFFFFF',
+  },
+];
+
+export function isValidAccentId(value: unknown): value is AccentId {
+  return (
+    typeof value === 'string' &&
+    ACCENT_PRESETS.some((preset) => preset.id === value)
+  );
+}
+
+export function getAccentPreset(id: AccentId): AccentPreset {
+  return ACCENT_PRESETS.find((preset) => preset.id === id) || ACCENT_PRESETS[0];
+}
 
 export const FONT_MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
@@ -34,6 +124,7 @@ export const themeVars = {
     primaryHover: 'var(--ks-primary-hover)',
     primaryActive: 'var(--ks-primary-active)',
     primarySoft: 'var(--ks-primary-soft)',
+    primaryInk: 'var(--ks-primary-ink)',
     accent: 'var(--ks-primary)',
     success: 'var(--ks-success)',
     successSoft: 'var(--ks-success-soft)',
@@ -164,9 +255,31 @@ export function readStoredTheme(): ThemeMode {
   return 'dark';
 }
 
-export function applyThemeToDocument(theme: ThemeMode): void {
+export function readStoredAccent(): AccentId {
+  if (typeof window === 'undefined') return DEFAULT_ACCENT;
+  try {
+    const val = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+    if (isValidAccentId(val)) {
+      return val;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.accent;
+    if (isValidAccentId(attr)) return attr;
+  }
+  return DEFAULT_ACCENT;
+}
+
+export function applyThemeToDocument(theme: ThemeMode, accent?: AccentId): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
+  if (accent && isValidAccentId(accent)) {
+    document.documentElement.dataset.accent = accent;
+  } else if (!isValidAccentId(document.documentElement.dataset.accent)) {
+    document.documentElement.dataset.accent = DEFAULT_ACCENT;
+  }
   const csMeta = document.querySelector('meta[name="color-scheme"]');
   if (csMeta) csMeta.setAttribute('content', theme);
   const tcMeta = document.querySelector('meta[name="theme-color"]');
@@ -178,6 +291,8 @@ interface ThemeContextValue {
   isDark: boolean;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
+  accent: AccentId;
+  setAccent: (next: AccentId) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -185,19 +300,25 @@ const ThemeContext = createContext<ThemeContextValue>({
   isDark: true,
   setTheme: () => {},
   toggleTheme: () => {},
+  accent: DEFAULT_ACCENT,
+  setAccent: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
+  const [accent, setAccentState] = useState<AccentId>(() => readStoredAccent());
 
   useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
+    applyThemeToDocument(theme, accent);
+  }, [theme, accent]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
         setThemeState(e.newValue);
+      }
+      if (e.key === ACCENT_STORAGE_KEY && isValidAccentId(e.newValue)) {
+        setAccentState(e.newValue);
       }
     };
     window.addEventListener('storage', onStorage);
@@ -227,14 +348,29 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   }, []);
 
+  const setAccent = useCallback((next: AccentId) => {
+    const normalized = isValidAccentId(next) ? next : DEFAULT_ACCENT;
+    setAccentState(normalized);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.accent = normalized;
+    }
+    try {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, normalized);
+    } catch {
+      // Accent still applies in-memory if persistence is blocked
+    }
+  }, []);
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       isDark: theme === 'dark',
       setTheme,
       toggleTheme,
+      accent,
+      setAccent,
     }),
-    [theme, setTheme, toggleTheme]
+    [theme, setTheme, toggleTheme, accent, setAccent]
   );
 
   return React.createElement(ThemeContext.Provider, { value }, children);

@@ -1,9 +1,16 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
-import { ThemeProvider, THEME_STORAGE_KEY } from '../../src/client/theme';
+import {
+  ThemeProvider,
+  THEME_STORAGE_KEY,
+  ACCENT_STORAGE_KEY,
+  DEFAULT_ACCENT,
+} from '../../src/client/theme';
 import { ThemeToggle } from '../../src/client/components/ThemeToggle';
 import { LibraryView } from '../../src/client/views/Dashboard/LibraryView';
+import { SettingsView } from '../../src/client/views/Dashboard/SettingsView';
+import { AppearanceSettingsCard } from '../../src/client/views/Dashboard/settings/AppearanceSettingsCard';
 import { AdminMaintenanceCard } from '../../src/client/views/Dashboard/settings/AdminMaintenanceCard';
 import { MalSyncSettingsCard } from '../../src/client/views/Dashboard/mal/MalSyncSettingsCard';
 import { api } from '../../src/client/api';
@@ -46,6 +53,7 @@ describe('Web Console React UI Components (jsdom)', () => {
   beforeEach(() => {
     ensureLocalStorage().clear();
     document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.accent = DEFAULT_ACCENT;
     document.head.innerHTML =
       '<meta name="color-scheme" content="dark" /><meta name="theme-color" content="#000000" />';
   });
@@ -56,29 +64,122 @@ describe('Web Console React UI Components (jsdom)', () => {
     ensureLocalStorage().clear();
   });
 
-  it('ThemeProvider + ThemeToggle switches between OLED dark and high-contrast light modes with persistence', () => {
+  it('ThemeProvider + ThemeToggle switches between dark (SCURO) and light (CHIARO) modes with icon-only compact header button', () => {
     render(
       <ThemeProvider>
         <ThemeToggle variant="compact" />
+        <ThemeToggle variant="segmented" />
       </ThemeProvider>
     );
 
-    const btn = screen.getByRole('button', { name: 'PASSA AL TEMA CHIARO ALTO CONTRASTO' });
-    expect(btn.textContent).toContain('CHIARO');
+    const compactBtn = screen.getByRole('button', { name: 'PASSA AL TEMA CHIARO' });
+    expect(compactBtn.textContent?.trim()).toBe('');
     expect(document.documentElement.dataset.theme).toBe('dark');
 
-    fireEvent.click(btn);
+    const scuroBtn = screen.getByRole('button', { name: 'SCURO' });
+    const chiaroBtn = screen.getByRole('button', { name: 'CHIARO' });
+    expect(scuroBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(chiaroBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(/OLED/i)).toBeNull();
+
+    fireEvent.click(compactBtn);
 
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe('light');
 
-    const backBtn = screen.getByRole('button', { name: 'PASSA AL TEMA SCURO OLED' });
-    expect(backBtn.textContent).toContain('OLED');
+    const backBtn = screen.getByRole('button', { name: 'PASSA AL TEMA SCURO' });
+    expect(backBtn.textContent?.trim()).toBe('');
+    expect(chiaroBtn.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(backBtn);
 
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('AppearanceSettingsCard persists theme mode and accent color presets and resets defaults', () => {
+    render(
+      <ThemeProvider>
+        <AppearanceSettingsCard />
+      </ThemeProvider>
+    );
+
+    expect(document.documentElement.dataset.accent).toBe('crimson');
+
+    const blueBtn = screen.getByRole('button', { name: 'SELEZIONA ACCENTO BLU' });
+    fireEvent.click(blueBtn);
+
+    expect(document.documentElement.dataset.accent).toBe('blue');
+    expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('blue');
+    expect(blueBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('SCURO · BLU')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'CHIARO' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getByText('CHIARO · BLU')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'RIPRISTINA PREDEFINITI' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.accent).toBe('crimson');
+    expect(screen.getByText('SCURO · ROSSO')).toBeTruthy();
+  });
+
+  it('SettingsView organizes settings into a mobile-style hub with navigation to sub-sections', async () => {
+    vi.spyOn(api, 'pullLibrary').mockResolvedValue({
+      serverTime: 1000,
+      profile: { id: 'prof-1', name: 'Principale' },
+      deltas: {
+        favorites: [],
+        continueWatching: [],
+        watchHistory: [],
+        watchProgress: [],
+        sharedSettings: {
+          preferredQuality: '1080p',
+          autoplayNext: true,
+          tld: 'so',
+          historyRetentionDays: 90,
+          searchHistoryRetentionDays: 30,
+        },
+        searchHistory: [],
+        malAuth: null,
+      },
+      tombstones: [],
+    });
+
+    render(
+      <ThemeProvider>
+        <SettingsView
+          profiles={[
+            { id: 'prof-1', name: 'Principale', avatarColor: '#E50914', created_at: 1, updated_at: 1 },
+          ]}
+          activeProfileId="prof-1"
+          onSelectProfile={() => {}}
+        />
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('1080P · AUTOPLAY ON')).toBeTruthy();
+    });
+
+    expect(screen.getByRole('link', { name: /ASPETTO/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /PLAYER & ANISKIP/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /SORGENTE ANIMEWORLD/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /PRIVACY & RETENTION/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /DATABASE & MANUTENZIONE/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /SICUREZZA & ACCESSO/i })).toBeTruthy();
+
+    // Open ASPETTO section from hub
+    fireEvent.click(screen.getByRole('link', { name: /ASPETTO/i }));
+    expect(screen.getByText('ASPETTO & ACCENTI TEMA')).toBeTruthy();
+
+    // Return to hub
+    fireEvent.click(screen.getByRole('link', { name: 'TORNA ALLA HUB IMPOSTAZIONI' }));
+    expect(screen.getByRole('link', { name: /PLAYER & ANISKIP/i })).toBeTruthy();
+
+    // Open PLAYER & ANISKIP section from hub
+    fireEvent.click(screen.getByRole('link', { name: /PLAYER & ANISKIP/i }));
+    expect(screen.getByText('PLAYER VIDEO & ANISKIP')).toBeTruthy();
   });
 
   it('LibraryView supports bulk clear Continue Watching and Tombstones unblocking', async () => {

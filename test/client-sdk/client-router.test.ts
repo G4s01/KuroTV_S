@@ -9,6 +9,7 @@ import {
   parseAppRoute,
   type DashboardTab,
   type LibraryTab,
+  type SettingsSection,
 } from '../../src/client/router';
 
 describe('Client Web Console Router (Reload Persistence)', () => {
@@ -94,6 +95,40 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       libraryTab: 'continue_watching',
       canonicalPath: '/settings',
     });
+
+    const settingsSections: Exclude<SettingsSection, 'hub'>[] = [
+      'appearance',
+      'player',
+      'source',
+      'retention',
+      'database',
+      'security',
+    ];
+    for (const section of settingsSections) {
+      const path = getDashboardTabPath('settings', undefined, section);
+      expect(parseAppRoute(path, '')).toEqual({
+        kind: 'dashboard',
+        tab: 'settings',
+        libraryTab: 'continue_watching',
+        settingsSection: section,
+        canonicalPath: path,
+      });
+    }
+
+    expect(parseAppRoute('/SETTINGS/ASPETTO/')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'appearance',
+      canonicalPath: '/settings/appearance',
+    });
+    expect(parseAppRoute('/settings/manutenzione')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'database',
+      canonicalPath: '/settings/database',
+    });
   });
 
   it('preserves /pair and /mal-callback routes without colliding with /mal', () => {
@@ -137,6 +172,12 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       parseAppRoute('/devices'),
       parseAppRoute('/mal'),
       parseAppRoute('/settings'),
+      parseAppRoute('/settings/appearance'),
+      parseAppRoute('/settings/player'),
+      parseAppRoute('/settings/source'),
+      parseAppRoute('/settings/retention'),
+      parseAppRoute('/settings/database'),
+      parseAppRoute('/settings/security'),
       parseAppRoute('/backup'),
       parseAppRoute('/pair', '?code=ABC123'),
       parseAppRoute('/mal-callback', '?code=xyz'),

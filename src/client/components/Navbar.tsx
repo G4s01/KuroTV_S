@@ -359,7 +359,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           borderRadius: oledTheme.radius.sm,
                           border: `1px solid ${oledTheme.colors.primary}`,
                           backgroundColor: isAddHover ? oledTheme.colors.primary : oledTheme.colors.primarySoft,
-                          color: isAddHover ? '#FFFFFF' : oledTheme.colors.primary,
+                          color: isAddHover ? oledTheme.colors.primaryInk : oledTheme.colors.primary,
                           fontFamily: FONT_MONO,
                           fontSize: '11px',
                           fontWeight: 700,
