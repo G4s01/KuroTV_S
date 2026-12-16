@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { oledTheme, FONT_MONO } from '../theme';
+import { oledTheme, FONT_MONO, commonStyles } from '../theme';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { QrCode } from './QrCode';
@@ -195,10 +195,10 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
           <div
             style={{
               padding: '24px 16px',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid #10B981',
+              backgroundColor: oledTheme.colors.successSoft,
+              border: `1px solid ${oledTheme.colors.success}`,
               borderRadius: oledTheme.radius.sm,
-              color: '#10B981',
+              color: oledTheme.colors.success,
               fontFamily: FONT_MONO,
               fontWeight: 700,
               fontSize: '14px',
@@ -216,11 +216,11 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                 width: '40px',
                 height: '40px',
                 borderRadius: '50%',
-                backgroundColor: '#10B981',
+                backgroundColor: oledTheme.colors.success,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#000000',
+                color: oledTheme.colors.successInk,
               }}
             >
               <CheckIcon size={24} aria-hidden="true" />
@@ -250,14 +250,10 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                 <label
                   htmlFor="mobile-pair-profile-select"
                   style={{
-                    display: 'block',
-                    fontFamily: FONT_MONO,
+                    ...commonStyles.label,
                     fontSize: '10px',
-                    fontWeight: 700,
                     color: oledTheme.colors.textMuted,
                     marginBottom: '4px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
                   }}
                 >
                   ASSOCIA AL PROFILO
@@ -267,24 +263,17 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                   value={targetProfileId}
                   onChange={(e) => setSelectedProfileId(e.target.value)}
                   style={{
-                    width: '100%',
+                    ...commonStyles.input,
                     padding: '8px 10px',
-                    backgroundColor: '#050505',
-                    border: `1px solid ${oledTheme.colors.border}`,
-                    borderRadius: oledTheme.radius.sm,
-                    color: '#FFFFFF',
-                    fontFamily: FONT_MONO,
                     fontSize: '12px',
-                    outline: 'none',
                     cursor: 'pointer',
-                    boxSizing: 'border-box',
                   }}
                 >
                   {profiles.map((p) => (
                     <option
                       key={p.id}
                       value={p.id}
-                      style={{ backgroundColor: '#121212', color: '#FFFFFF' }}
+                      style={{ backgroundColor: oledTheme.colors.card, color: oledTheme.colors.text }}
                     >
                       {p.name.toUpperCase()}
                     </option>
@@ -299,10 +288,10 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                   width: '100%',
                   boxSizing: 'border-box',
                   padding: '10px 12px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid #EF4444',
+                  backgroundColor: oledTheme.colors.errorSoft,
+                  border: `1px solid ${oledTheme.colors.error}`,
                   borderRadius: oledTheme.radius.sm,
-                  color: '#EF4444',
+                  color: oledTheme.colors.error,
                   fontFamily: FONT_MONO,
                   fontSize: '11px',
                 }}
@@ -343,10 +332,10 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                     padding: '24px',
                     border: `1px solid ${oledTheme.colors.border}`,
                     borderRadius: oledTheme.radius.sm,
-                    backgroundColor: '#0A0A0A',
+                    backgroundColor: oledTheme.colors.surfaceSubtle,
                   }}
                 >
-                  <span style={{ color: '#EF4444', fontFamily: FONT_MONO, fontSize: '13px', fontWeight: 700 }}>
+                  <span style={{ color: oledTheme.colors.error, fontFamily: FONT_MONO, fontSize: '13px', fontWeight: 700 }}>
                     TOKEN SCADUTO
                   </span>
                   <Button variant="primary" size="sm" onClick={() => generateQrToken(targetProfileId)}>
@@ -375,7 +364,7 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                 style={{
                   fontFamily: FONT_MONO,
                   fontSize: '11px',
-                  color: timeLeft !== null && timeLeft < 60 ? '#EF4444' : '#10B981',
+                  color: timeLeft !== null && timeLeft < 60 ? oledTheme.colors.error : oledTheme.colors.success,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -383,11 +372,13 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                 }}
               >
                 <span
+                  aria-hidden="true"
                   style={{
                     width: '6px',
                     height: '6px',
                     borderRadius: '50%',
-                    backgroundColor: timeLeft !== null && timeLeft < 60 ? '#EF4444' : '#10B981',
+                    backgroundColor:
+                      timeLeft !== null && timeLeft < 60 ? oledTheme.colors.error : oledTheme.colors.success,
                   }}
                 />
                 {timeLeft !== null && timeLeft > 0
@@ -400,7 +391,7 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                 size="sm"
                 onClick={() => generateQrToken(targetProfileId)}
                 loading={qrLoading}
-                icon={<RefreshIcon size={12} color="#10B981" aria-hidden="true" />}
+                icon={<RefreshIcon size={12} color={oledTheme.colors.success} aria-hidden="true" />}
               >
                 RIGENERA QR
               </Button>
@@ -408,37 +399,30 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
 
             <div style={{ width: '100%', boxSizing: 'border-box' }}>
               <label
+                htmlFor="mobile-pair-deep-link"
                 style={{
-                  display: 'block',
-                  fontFamily: FONT_MONO,
+                  ...commonStyles.label,
                   fontSize: '10px',
-                  fontWeight: 700,
                   color: oledTheme.colors.textMuted,
                   marginBottom: '4px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
                 }}
               >
                 DEEP LINK DIRETTO
               </label>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input
+                  id="mobile-pair-deep-link"
                   type="text"
                   readOnly
                   value={connectUrl}
                   className="raw-token"
                   placeholder="GENERAZIONE IN CORSO..."
                   style={{
+                    ...commonStyles.input,
                     flex: 1,
+                    width: 'auto',
                     padding: '8px 10px',
-                    backgroundColor: '#050505',
-                    border: `1px solid ${oledTheme.colors.border}`,
-                    borderRadius: oledTheme.radius.sm,
-                    color: '#FFFFFF',
-                    fontFamily: FONT_MONO,
                     fontSize: '11px',
-                    outline: 'none',
-                    boxSizing: 'border-box',
                   }}
                 />
                 <Button
@@ -448,9 +432,9 @@ export const MobilePairModal: React.FC<MobilePairModalProps> = ({
                   disabled={!connectUrl}
                   icon={
                     copied ? (
-                      <CheckIcon size={14} color="#10B981" aria-hidden="true" />
+                      <CheckIcon size={14} color={oledTheme.colors.success} aria-hidden="true" />
                     ) : (
-                      <CopyIcon size={14} color="#3B82F6" aria-hidden="true" />
+                      <CopyIcon size={14} color={oledTheme.colors.info} aria-hidden="true" />
                     )
                   }
                 >

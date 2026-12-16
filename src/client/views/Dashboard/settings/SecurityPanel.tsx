@@ -1,22 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { oledTheme, FONT_MONO } from '../theme';
-import { Modal } from './Modal';
-import { Button } from './Button';
-import { Badge } from './Badge';
-import { RecoveryKeyBox } from './RecoveryKeyBox';
-import { AlertCircleIcon, CheckIcon, KeyIcon, RefreshIcon, ShieldIcon } from './Icons';
-import { api, type SecurityStatusResponse } from '../api';
+import { oledTheme, FONT_MONO, commonStyles } from '../../../theme';
+import { Card } from '../../../components/Card';
+import { Button } from '../../../components/Button';
+import { Badge } from '../../../components/Badge';
+import { RecoveryKeyBox } from '../../../components/RecoveryKeyBox';
+import { ConfirmModal } from '../../../components/ConfirmModal';
+import { AlertCircleIcon, CheckIcon, KeyIcon, RefreshIcon, ShieldIcon } from '../../../components/Icons';
+import { api, type SecurityStatusResponse } from '../../../api';
 
-interface SecurityModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose }) => {
+export const SecurityPanel: React.FC = () => {
   const [status, setStatus] = useState<SecurityStatusResponse | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
 
-  // Change password form
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,11 +20,11 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
   const [pwdError, setPwdError] = useState<string | null>(null);
   const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
 
-  // Recovery key regeneration form
   const [regenPassword, setRegenPassword] = useState('');
   const [regenerating, setRegenerating] = useState(false);
   const [regenError, setRegenError] = useState<string | null>(null);
   const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
+  const [confirmRegenOpen, setConfirmRegenOpen] = useState(false);
 
   const loadSecurityStatus = useCallback(async () => {
     setLoadingStatus(true);
@@ -44,23 +39,8 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      loadSecurityStatus();
-      setPwdError(null);
-      setPwdSuccess(null);
-      setRegenError(null);
-    } else {
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setShowPasswords(false);
-      setRegenPassword('');
-      setNewRecoveryKey(null);
-      setPwdError(null);
-      setPwdSuccess(null);
-      setRegenError(null);
-    }
-  }, [isOpen, loadSecurityStatus]);
+    loadSecurityStatus();
+  }, [loadSecurityStatus]);
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,23 +90,30 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
     }
   };
 
-  const handleRegenerateRecoveryKey = async (e: React.FormEvent) => {
+  const requestRegenerateRecoveryKey = (e: React.FormEvent) => {
     e.preventDefault();
     setRegenError(null);
-    setNewRecoveryKey(null);
 
     if (!regenPassword) {
       setRegenError('INSERISCI LA MASTER PASSWORD PER RIGENERARE LA RECOVERY KEY.');
       return;
     }
 
+    setConfirmRegenOpen(true);
+  };
+
+  const executeRegenerateRecoveryKey = async () => {
     setRegenerating(true);
+    setRegenError(null);
+    setNewRecoveryKey(null);
     try {
       const res = await api.regenerateRecoveryKey(regenPassword);
       setNewRecoveryKey(res.recoveryKey);
       setRegenPassword('');
+      setConfirmRegenOpen(false);
       loadSecurityStatus();
     } catch (err: any) {
+      setConfirmRegenOpen(false);
       if (err?.status === 401) {
         setRegenError('MASTER PASSWORD NON VALIDA.');
       } else if (err?.status === 429) {
@@ -143,40 +130,22 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
     }
   };
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    padding: '10px 12px',
-    backgroundColor: '#050505',
-    border: `1px solid ${oledTheme.colors.border}`,
-    borderRadius: oledTheme.radius.sm,
-    color: '#FFFFFF',
-    fontFamily: FONT_MONO,
-    fontSize: '13px',
-    outline: 'none',
-    boxSizing: 'border-box',
-  };
-
-  const labelStyle: React.CSSProperties = {
-    display: 'block',
-    fontFamily: FONT_MONO,
-    fontSize: '10px',
-    fontWeight: 700,
-    color: oledTheme.colors.textSecondary,
-    marginBottom: '6px',
-    letterSpacing: '0.05em',
-  };
-
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="SICUREZZA & MASTER PASSWORD"
-      maxWidth="540px"
-    >
+    <Card style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <ShieldIcon size={16} color={oledTheme.colors.primary} aria-hidden="true" />
+          <h3 style={{ margin: 0, fontFamily: FONT_MONO, fontSize: '14px', fontWeight: 800, color: oledTheme.colors.text }}>
+            SICUREZZA ISTANZA &amp; MASTER PASSWORD
+          </h3>
+        </div>
+        <Badge variant="info">AMBITO: ISTANZA GLOBALE</Badge>
+      </div>
+
       {loadingStatus && !status ? (
         <div
           style={{
-            padding: '28px 12px',
+            padding: '24px 12px',
             textAlign: 'center',
             fontFamily: FONT_MONO,
             fontSize: '12px',
@@ -189,8 +158,8 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
         <div
           style={{
             padding: '16px',
-            backgroundColor: 'rgba(245, 158, 11, 0.12)',
-            border: '1px solid #F59E0B',
+            backgroundColor: oledTheme.colors.warningSoft,
+            border: `1px solid ${oledTheme.colors.warning}`,
             borderRadius: oledTheme.radius.sm,
             display: 'flex',
             flexDirection: 'column',
@@ -198,8 +167,8 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             fontFamily: FONT_MONO,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#F59E0B', fontWeight: 700, fontSize: '12px' }}>
-            <AlertCircleIcon size={16} color="#F59E0B" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: oledTheme.colors.warning, fontWeight: 700, fontSize: '12px' }}>
+            <AlertCircleIcon size={16} color={oledTheme.colors.warning} aria-hidden="true" />
             <span>MODALITÀ SYNC_ADMIN_SECRET ATTIVA</span>
           </div>
           <p style={{ margin: 0, fontSize: '11px', color: oledTheme.colors.textSecondary, lineHeight: 1.5 }}>
@@ -207,45 +176,34 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Section 1: Change Master Password */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+          {/* Change Master Password */}
           <form
             onSubmit={handleChangePassword}
             style={{
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
-              padding: '14px',
-              backgroundColor: '#0A0A0A',
+              padding: '16px',
+              backgroundColor: oledTheme.colors.surfaceSubtle,
               border: `1px solid ${oledTheme.colors.border}`,
               borderRadius: oledTheme.radius.sm,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span
-                style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <ShieldIcon size={15} color="#E50914" aria-hidden="true" />
-                CAMBIA MASTER PASSWORD
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: FONT_MONO, fontSize: '12px', fontWeight: 700, color: oledTheme.colors.text }}>
+              <ShieldIcon size={15} color={oledTheme.colors.primary} aria-hidden="true" />
+              <span>CAMBIA MASTER PASSWORD</span>
             </div>
 
             {pwdError && (
               <div
+                role="alert"
                 style={{
                   padding: '9px 12px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid #EF4444',
+                  backgroundColor: oledTheme.colors.errorSoft,
+                  border: `1px solid ${oledTheme.colors.error}`,
                   borderRadius: oledTheme.radius.sm,
-                  color: '#EF4444',
+                  color: oledTheme.colors.error,
                   fontFamily: FONT_MONO,
                   fontSize: '11px',
                 }}
@@ -256,12 +214,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
 
             {pwdSuccess && (
               <div
+                role="status"
                 style={{
                   padding: '9px 12px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                  border: '1px solid #10B981',
+                  backgroundColor: oledTheme.colors.successSoft,
+                  border: `1px solid ${oledTheme.colors.success}`,
                   borderRadius: oledTheme.radius.sm,
-                  color: '#10B981',
+                  color: oledTheme.colors.success,
                   fontFamily: FONT_MONO,
                   fontSize: '11px',
                   display: 'flex',
@@ -269,13 +228,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   gap: '8px',
                 }}
               >
-                <CheckIcon size={14} color="#10B981" aria-hidden="true" />
+                <CheckIcon size={14} color={oledTheme.colors.success} aria-hidden="true" />
                 <span>{pwdSuccess}</span>
               </div>
             )}
 
             <div>
-              <label htmlFor="sec-current-pwd" style={labelStyle}>
+              <label htmlFor="sec-current-pwd" style={commonStyles.label}>
                 PASSWORD ATTUALE
               </label>
               <input
@@ -285,12 +244,12 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="PASSWORD MASTER ATTUALE..."
                 required
-                style={inputStyle}
+                style={{ ...commonStyles.input, fontSize: '13px' }}
               />
             </div>
 
             <div>
-              <label htmlFor="sec-new-pwd" style={labelStyle}>
+              <label htmlFor="sec-new-pwd" style={commonStyles.label}>
                 NUOVA PASSWORD (MIN. 8 CARATTERI)
               </label>
               <input
@@ -300,12 +259,12 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="MIN. 8 CARATTERI..."
                 required
-                style={inputStyle}
+                style={{ ...commonStyles.input, fontSize: '13px' }}
               />
             </div>
 
             <div>
-              <label htmlFor="sec-confirm-pwd" style={labelStyle}>
+              <label htmlFor="sec-confirm-pwd" style={commonStyles.label}>
                 CONFERMA NUOVA PASSWORD
               </label>
               <input
@@ -315,7 +274,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="RIPETI NUOVA PASSWORD..."
                 required
-                style={inputStyle}
+                style={{ ...commonStyles.input, fontSize: '13px' }}
               />
             </div>
 
@@ -340,7 +299,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
               </label>
 
               <span style={{ fontFamily: FONT_MONO, fontSize: '10px', color: oledTheme.colors.textMuted }}>
-                DISCONNETTE LE ALTRE SESSIONI WEB; MOBILE/TV RESTANO ATTIVI
+                DISCONNETTE ALTRE SESSIONI WEB; MOBILE/TV RESTANO ATTIVI
               </span>
             </div>
 
@@ -349,15 +308,15 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             </Button>
           </form>
 
-          {/* Section 2: Emergency Recovery Key */}
+          {/* Recovery Key Regeneration */}
           <form
-            onSubmit={handleRegenerateRecoveryKey}
+            onSubmit={requestRegenerateRecoveryKey}
             style={{
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
-              padding: '14px',
-              backgroundColor: '#0A0A0A',
+              padding: '16px',
+              backgroundColor: oledTheme.colors.surfaceSubtle,
               border: `1px solid ${oledTheme.colors.border}`,
               borderRadius: oledTheme.radius.sm,
             }}
@@ -368,13 +327,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   fontFamily: FONT_MONO,
                   fontSize: '12px',
                   fontWeight: 700,
-                  color: '#FFFFFF',
+                  color: oledTheme.colors.text,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
                 }}
               >
-                <KeyIcon size={15} color="#F59E0B" aria-hidden="true" />
+                <KeyIcon size={15} color={oledTheme.colors.warning} aria-hidden="true" />
                 RECOVERY KEY DI EMERGENZA
               </span>
 
@@ -389,12 +348,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
 
             {regenError && (
               <div
+                role="alert"
                 style={{
                   padding: '9px 12px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid #EF4444',
+                  backgroundColor: oledTheme.colors.errorSoft,
+                  border: `1px solid ${oledTheme.colors.error}`,
                   borderRadius: oledTheme.radius.sm,
-                  color: '#EF4444',
+                  color: oledTheme.colors.error,
                   fontFamily: FONT_MONO,
                   fontSize: '11px',
                 }}
@@ -411,9 +371,9 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
               />
             )}
 
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <div style={{ flex: 1, minWidth: '180px' }}>
-                <label htmlFor="sec-regen-pwd" style={labelStyle}>
+            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div>
+                <label htmlFor="sec-regen-pwd" style={commonStyles.label}>
                   CONFERMA MASTER PASSWORD
                 </label>
                 <input
@@ -422,7 +382,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   value={regenPassword}
                   onChange={(e) => setRegenPassword(e.target.value)}
                   placeholder="INSERISCI PASSWORD..."
-                  style={inputStyle}
+                  style={{ ...commonStyles.input, fontSize: '13px' }}
                 />
               </div>
 
@@ -431,8 +391,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 variant="secondary"
                 size="sm"
                 loading={regenerating}
-                icon={<RefreshIcon size={13} color="#F59E0B" aria-hidden="true" />}
-                style={{ height: '38px' }}
+                icon={<RefreshIcon size={13} color={oledTheme.colors.warning} aria-hidden="true" />}
               >
                 {status?.recoveryConfigured ? 'RIGENERA KEY' : 'GENERA KEY'}
               </Button>
@@ -440,6 +399,18 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
           </form>
         </div>
       )}
-    </Modal>
+
+      <ConfirmModal
+        isOpen={confirmRegenOpen}
+        onClose={() => setConfirmRegenOpen(false)}
+        onConfirm={executeRegenerateRecoveryKey}
+        title="RIGENERA RECOVERY KEY"
+        message="CONFERMI DI VOLER GENERARE UNA NUOVA RECOVERY KEY?"
+        submessage="L'EVENTUALE RECOVERY KEY PRECEDENTE NON SARÀ PIÙ VALIDA IMMEDIATAMENTE DOPO LA CONFERMA."
+        confirmLabel="RIGENERA KEY"
+        variant="danger"
+        loading={regenerating}
+      />
+    </Card>
   );
 };

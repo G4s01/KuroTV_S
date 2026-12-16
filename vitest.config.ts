@@ -38,6 +38,7 @@ export default defineConfig(async () => {
             include: [
               "test/**/*.test.ts",
               "!test/client-sdk/**/*.test.ts",
+              "!test/client-ui/**",
               "!test/server/**/*.test.ts",
               "!packages/sync-client/**/*.test.ts",
               "!test/tier1-feature-coverage/client-sdk.test.ts",
@@ -68,6 +69,29 @@ export default defineConfig(async () => {
               "test/tier2-boundary-corner/client-sdk-boundary.test.ts",
               "packages/sync-client/**/*.test.ts",
             ],
+          },
+        },
+        {
+          resolve: {
+            alias: {
+              "@kurosync/sync-client": path.resolve(
+                __dirname,
+                "packages/sync-client/src/index.ts"
+              ),
+            },
+          },
+          test: {
+            name: "client-ui",
+            environment: "jsdom",
+            environmentOptions: {
+              jsdom: {
+                url: "http://localhost/",
+              },
+            },
+            sequence: {
+              groupOrder: 0,
+            },
+            include: ["test/client-ui/**/*.test.tsx"],
           },
         },
       ],

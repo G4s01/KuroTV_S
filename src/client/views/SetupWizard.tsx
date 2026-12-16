@@ -1,20 +1,21 @@
 import React, { useState } from 'react';
-import { oledTheme, FONT_MONO } from '../theme';
+import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor } from '../theme';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { RecoveryKeyBox } from '../components/RecoveryKeyBox';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { ShieldIcon, CheckIcon } from '../components/Icons';
 import { api } from '../api';
 
 const AVATAR_COLORS = [
-  '#E50914', // Kuro Red
-  '#3B82F6', // Blue
-  '#10B981', // Emerald Green
-  '#F59E0B', // Amber
-  '#8B5CF6', // Purple
-  '#EC4899', // Pink
-  '#14B8A6', // Teal
-  '#64748B', // Slate
+  '#E50914',
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#8B5CF6',
+  '#EC4899',
+  '#14B8A6',
+  '#64748B',
 ];
 
 interface SetupWizardProps {
@@ -77,324 +78,267 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onSetupSuccess }) => {
     }
   };
 
+  const inputStyle: React.CSSProperties = {
+    ...commonStyles.input,
+    padding: '12px 14px',
+  };
+
   return (
     <div
       style={{
         minHeight: '100vh',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#000000',
+        flexDirection: 'column',
+        backgroundColor: oledTheme.colors.background,
         padding: '20px',
       }}
     >
-      <div style={{ width: '100%', maxWidth: '480px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(229, 9, 20, 0.15)',
-              border: '1px solid #E50914',
-              marginBottom: '16px',
-            }}
-          >
-            <ShieldIcon size={24} color="#E50914" />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%', maxWidth: '480px', margin: '0 auto 12px auto' }}>
+        <ThemeToggle variant="compact" />
+      </div>
+
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ width: '100%', maxWidth: '480px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: oledTheme.colors.primarySoft,
+                border: `1px solid ${oledTheme.colors.primary}`,
+                marginBottom: '16px',
+              }}
+            >
+              <ShieldIcon size={24} color={oledTheme.colors.primary} aria-hidden="true" />
+            </div>
+            <h1
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: '24px',
+                fontWeight: 900,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: oledTheme.colors.text,
+                margin: '0 0 8px 0',
+              }}
+            >
+              KUROSYNC SETUP
+            </h1>
+            <p
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: '11px',
+                color: oledTheme.colors.textMuted,
+                margin: 0,
+                textTransform: 'uppercase',
+              }}
+            >
+              CONFIGURAZIONE PRIMO AVVIO ISTANZA
+            </p>
           </div>
-          <h1
-            style={{
-              fontFamily: FONT_MONO,
-              fontSize: '24px',
-              fontWeight: 900,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: '#FFFFFF',
-              margin: '0 0 8px 0',
-            }}
-          >
-            KUROSYNC SETUP
-          </h1>
-          <p
-            style={{
-              fontFamily: FONT_MONO,
-              fontSize: '11px',
-              color: oledTheme.colors.textMuted,
-              margin: 0,
-              textTransform: 'uppercase',
-            }}
-          >
-            CONFIGURAZIONE PRIMO AVVIO ISTANZA
-          </p>
-        </div>
 
-        <Card style={{ backgroundColor: '#0A0A0A', border: `1px solid ${oledTheme.colors.border}` }}>
-          {generatedRecoveryKey ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <RecoveryKeyBox
-                recoveryKey={generatedRecoveryKey}
-                title="SALVA LA TUA RECOVERY KEY"
-                subtitle="ISTANZA INIZIALIZZATA! CONSERVA QUESTA CHIAVE DI RECUPERO IN UN LUOGO SICURO: TI PERMETTERÀ DI RESETTARE LA MASTER PASSWORD SE LA DIMENTICHI."
-              />
-
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontFamily: FONT_MONO,
-                  fontSize: '11px',
-                  color: oledTheme.colors.textSecondary,
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={savedConfirmed}
-                  onChange={(e) => setSavedConfirmed(e.target.checked)}
+          <Card style={{ backgroundColor: oledTheme.colors.card, border: `1px solid ${oledTheme.colors.border}` }}>
+            {generatedRecoveryKey ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <RecoveryKeyBox
+                  recoveryKey={generatedRecoveryKey}
+                  title="SALVA LA TUA RECOVERY KEY"
+                  subtitle="ISTANZA INIZIALIZZATA! CONSERVA QUESTA CHIAVE DI RECUPERO IN UN LUOGO SICURO: TI PERMETTERÀ DI RESETTARE LA MASTER PASSWORD SE LA DIMENTICHI."
                 />
-                <span>HO SALVATO LA RECOVERY KEY IN UN LUOGO SICURO</span>
-              </label>
 
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                disabled={!savedConfirmed}
-                onClick={onSetupSuccess}
-                style={{ width: '100%' }}
-              >
-                ACCEDI ALLA CONSOLE
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {error && (
-              <div
-                style={{
-                  padding: '12px 14px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid #EF4444',
-                  borderRadius: oledTheme.radius.sm,
-                  color: '#EF4444',
-                  fontSize: '12px',
-                  fontFamily: FONT_MONO,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            {/* Master Password Field */}
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '8px',
-                }}
-              >
                 <label
                   style={{
-                    fontFamily: FONT_MONO,
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    color: oledTheme.colors.textSecondary,
-                  }}
-                >
-                  MASTER PASSWORD
-                </label>
-                <button
-                  type="button"
-                  onClick={generateSecurePassword}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#E50914',
-                    fontFamily: FONT_MONO,
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    padding: 0,
-                  }}
-                >
-                  GENERA SICURA
-                </button>
-              </div>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={masterPassword}
-                onChange={(e) => setMasterPassword(e.target.value)}
-                placeholder="MIN. 8 CARATTERI"
-                required
-                style={{
-                  width: '100%',
-                  padding: '12px 14px',
-                  backgroundColor: '#050505',
-                  border: `1px solid ${oledTheme.colors.border}`,
-                  borderRadius: oledTheme.radius.sm,
-                  color: '#FFFFFF',
-                  fontFamily: FONT_MONO,
-                  fontSize: '14px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-
-            {/* Confirm Password Field */}
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontFamily: FONT_MONO,
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  color: oledTheme.colors.textSecondary,
-                  marginBottom: '8px',
-                }}
-              >
-                CONFERMA PASSWORD
-              </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="RIPETI MASTER PASSWORD"
-                required
-                style={{
-                  width: '100%',
-                  padding: '12px 14px',
-                  backgroundColor: '#050505',
-                  border: `1px solid ${oledTheme.colors.border}`,
-                  borderRadius: oledTheme.radius.sm,
-                  color: '#FFFFFF',
-                  fontFamily: FONT_MONO,
-                  fontSize: '14px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-              <div style={{ marginTop: '6px' }}>
-                <label
-                  style={{
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '11px',
+                    gap: '8px',
                     fontFamily: FONT_MONO,
-                    color: oledTheme.colors.textMuted,
+                    fontSize: '11px',
+                    color: oledTheme.colors.textSecondary,
                     cursor: 'pointer',
-                    textTransform: 'uppercase',
                   }}
                 >
                   <input
                     type="checkbox"
-                    checked={showPassword}
-                    onChange={(e) => setShowPassword(e.target.checked)}
+                    checked={savedConfirmed}
+                    onChange={(e) => setSavedConfirmed(e.target.checked)}
                   />
-                  MOSTRA PASSWORD
+                  <span>HO SALVATO LA RECOVERY KEY IN UN LUOGO SICURO</span>
                 </label>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  disabled={!savedConfirmed}
+                  onClick={onSetupSuccess}
+                  style={{ width: '100%' }}
+                >
+                  ACCEDI ALLA CONSOLE
+                </Button>
               </div>
-            </div>
-
-            {/* Initial Profile Name */}
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontFamily: FONT_MONO,
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  color: oledTheme.colors.textSecondary,
-                  marginBottom: '8px',
-                }}
-              >
-                NOME PRIMO PROFILO
-              </label>
-              <input
-                type="text"
-                value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-                placeholder="ES. PRINCIPALE"
-                required
-                style={{
-                  width: '100%',
-                  padding: '12px 14px',
-                  backgroundColor: '#050505',
-                  border: `1px solid ${oledTheme.colors.border}`,
-                  borderRadius: oledTheme.radius.sm,
-                  color: '#FFFFFF',
-                  fontFamily: FONT_MONO,
-                  fontSize: '14px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-
-            {/* Avatar Color Picker */}
-            <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontFamily: FONT_MONO,
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  color: oledTheme.colors.textSecondary,
-                  marginBottom: '8px',
-                }}
-              >
-                COLORE AVATAR
-              </label>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {AVATAR_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => setAvatarColor(color)}
-                    aria-label={`SELEZIONA COLORE ${color}`}
+            ) : (
+              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {error && (
+                  <div
+                    role="alert"
                     style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      backgroundColor: color,
-                      border: avatarColor === color ? '2px solid #FFFFFF' : '2px solid transparent',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      outline: 'none',
+                      padding: '12px 14px',
+                      backgroundColor: oledTheme.colors.errorSoft,
+                      border: `1px solid ${oledTheme.colors.error}`,
+                      borderRadius: oledTheme.radius.sm,
+                      color: oledTheme.colors.error,
+                      fontSize: '12px',
+                      fontFamily: FONT_MONO,
+                      textTransform: 'uppercase',
                     }}
                   >
-                    {avatarColor === color && <CheckIcon size={16} color="#FFFFFF" />}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    {error}
+                  </div>
+                )}
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              loading={loading}
-              style={{ width: '100%', marginTop: '8px' }}
-            >
-              INIZIALIZZA ISTANZA
-            </Button>
-          </form>
-          )}
-        </Card>
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <label htmlFor="setup-master-password" style={{ ...commonStyles.label, marginBottom: 0 }}>
+                      MASTER PASSWORD
+                    </label>
+                    <button
+                      type="button"
+                      onClick={generateSecurePassword}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: oledTheme.colors.primary,
+                        fontFamily: FONT_MONO,
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      GENERA SICURA
+                    </button>
+                  </div>
+                  <input
+                    id="setup-master-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={masterPassword}
+                    onChange={(e) => setMasterPassword(e.target.value)}
+                    placeholder="MIN. 8 CARATTERI"
+                    required
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="setup-confirm-password" style={commonStyles.label}>
+                    CONFERMA PASSWORD
+                  </label>
+                  <input
+                    id="setup-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="RIPETI MASTER PASSWORD"
+                    required
+                    style={inputStyle}
+                  />
+                  <div style={{ marginTop: '6px' }}>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '11px',
+                        fontFamily: FONT_MONO,
+                        color: oledTheme.colors.textMuted,
+                        cursor: 'pointer',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={showPassword}
+                        onChange={(e) => setShowPassword(e.target.checked)}
+                      />
+                      MOSTRA PASSWORD
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="setup-profile-name" style={commonStyles.label}>
+                    NOME PRIMO PROFILO
+                  </label>
+                  <input
+                    id="setup-profile-name"
+                    type="text"
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    placeholder="ES. PRINCIPALE"
+                    required
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div>
+                  <span style={commonStyles.label}>COLORE AVATAR</span>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {AVATAR_COLORS.map((color) => {
+                      const isSelected = avatarColor === color;
+                      const inkColor = getContrastTextColor(color);
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setAvatarColor(color)}
+                          aria-label={`SELEZIONA COLORE ${color}`}
+                          aria-pressed={isSelected}
+                          style={{
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '50%',
+                            backgroundColor: color,
+                            border: isSelected
+                              ? `2px solid ${oledTheme.colors.text}`
+                              : '2px solid transparent',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {isSelected && <CheckIcon size={16} color={inkColor} aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={loading}
+                  style={{ width: '100%', marginTop: '8px' }}
+                >
+                  INIZIALIZZA ISTANZA
+                </Button>
+              </form>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   );

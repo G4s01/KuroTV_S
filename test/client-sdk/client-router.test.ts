@@ -13,7 +13,7 @@ import {
 
 describe('Client Web Console Router (Reload Persistence)', () => {
   it('round-trips every dashboard section path so page reloads preserve active tab', () => {
-    const tabs: DashboardTab[] = ['library', 'profiles', 'devices', 'mal', 'backup'];
+    const tabs: DashboardTab[] = ['library', 'profiles', 'devices', 'mal', 'settings', 'backup'];
 
     for (const tab of tabs) {
       const path = getDashboardTabPath(tab);
@@ -28,7 +28,13 @@ describe('Client Web Console Router (Reload Persistence)', () => {
   });
 
   it('round-trips library sub-sections so page reloads preserve active sub-tab', () => {
-    const subTabs: LibraryTab[] = ['continue_watching', 'favorites', 'history'];
+    const subTabs: LibraryTab[] = [
+      'continue_watching',
+      'favorites',
+      'history',
+      'progress',
+      'searches',
+    ];
 
     for (const subTab of subTabs) {
       const path = getDashboardTabPath('library', subTab);
@@ -67,6 +73,27 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       libraryTab: 'favorites',
       canonicalPath: '/library/favorites',
     });
+
+    expect(parseAppRoute('/LIBRARY/PROGRESS/')).toEqual({
+      kind: 'dashboard',
+      tab: 'library',
+      libraryTab: 'progress',
+      canonicalPath: '/library/progress',
+    });
+
+    expect(parseAppRoute('/LIBRARY/SEARCHES/')).toEqual({
+      kind: 'dashboard',
+      tab: 'library',
+      libraryTab: 'searches',
+      canonicalPath: '/library/searches',
+    });
+
+    expect(parseAppRoute('/SETTINGS/')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      canonicalPath: '/settings',
+    });
   });
 
   it('preserves /pair and /mal-callback routes without colliding with /mal', () => {
@@ -104,9 +131,12 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       parseAppRoute('/library'),
       parseAppRoute('/library/favorites'),
       parseAppRoute('/library/history'),
+      parseAppRoute('/library/progress'),
+      parseAppRoute('/library/searches'),
       parseAppRoute('/profiles'),
       parseAppRoute('/devices'),
       parseAppRoute('/mal'),
+      parseAppRoute('/settings'),
       parseAppRoute('/backup'),
       parseAppRoute('/pair', '?code=ABC123'),
       parseAppRoute('/mal-callback', '?code=xyz'),

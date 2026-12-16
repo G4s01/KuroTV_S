@@ -38,6 +38,7 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-label={title}
       style={{
         position: 'fixed',
         inset: 0,
@@ -45,7 +46,7 @@ export const Modal: React.FC<ModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        backgroundColor: oledTheme.colors.overlay,
         backdropFilter: 'blur(8px)',
         padding: '16px',
         animation: 'kuro-modal-fade 0.2s ease-out',
@@ -60,12 +61,12 @@ export const Modal: React.FC<ModalProps> = ({
         style={{
           width: '100%',
           maxWidth,
-          backgroundColor: '#0A0A0A',
+          backgroundColor: oledTheme.colors.modalBg,
           border: `1px solid ${oledTheme.colors.border}`,
-          borderTop: '2px solid #E50914',
+          borderTop: `2px solid ${oledTheme.colors.primary}`,
           borderRadius: oledTheme.radius.md,
           padding: '20px 22px',
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.95), 0 0 20px rgba(229, 9, 20, 0.08)',
+          boxShadow: oledTheme.colors.modalShadow,
           display: 'flex',
           flexDirection: 'column',
           gap: '16px',
@@ -85,13 +86,13 @@ export const Modal: React.FC<ModalProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span
+              aria-hidden="true"
               style={{
                 display: 'inline-block',
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                backgroundColor: '#E50914',
-                boxShadow: '0 0 8px #E50914',
+                backgroundColor: oledTheme.colors.primary,
               }}
             />
             <h2
@@ -102,15 +103,16 @@ export const Modal: React.FC<ModalProps> = ({
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.06em',
-                color: '#FFFFFF',
+                color: oledTheme.colors.text,
               }}
             >
               {title}
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label="CHIUDI"
             style={{
               background: 'transparent',
               border: 'none',
@@ -120,11 +122,11 @@ export const Modal: React.FC<ModalProps> = ({
               cursor: 'pointer',
               padding: '2px 6px',
               borderRadius: '4px',
-              transition: 'all 0.15s ease',
+              transition: 'background-color 0.15s ease, color 0.15s ease',
             }}
             onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.color = '#FFFFFF';
-              (e.currentTarget as HTMLElement).style.backgroundColor = '#1F1F1F';
+              (e.currentTarget as HTMLElement).style.color = oledTheme.colors.text;
+              (e.currentTarget as HTMLElement).style.backgroundColor = oledTheme.colors.surfaceHover;
             }}
             onMouseLeave={(e) => {
               (e.currentTarget as HTMLElement).style.color = oledTheme.colors.textMuted;
@@ -137,16 +139,6 @@ export const Modal: React.FC<ModalProps> = ({
 
         <div>{children}</div>
       </div>
-      <style>{`
-        @keyframes kuro-modal-fade {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes kuro-modal-zoom {
-          from { opacity: 0; transform: scale(0.96) translateY(-6px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-      `}</style>
     </div>
   );
 };

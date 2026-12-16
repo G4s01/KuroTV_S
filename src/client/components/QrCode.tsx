@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import QRCode from 'qrcode';
+import { oledTheme } from '../theme';
 
 interface QrCodeProps {
   value: string;
@@ -12,9 +13,9 @@ interface QrCodeProps {
 
 /**
  * High-performance, standards-compliant QR Code generator
- * Powered by battle-tested 'qrcode' library (ISO/IEC 18004 compliant).
- * Renders high-contrast dark modules on pure white background
- * ensuring 100% instant readability by any smartphone camera or scanner.
+ * Powered by 'qrcode' library (ISO/IEC 18004 compliant).
+ * Always preserves dark modules on a white quiet zone for instant scanner readability
+ * across both OLED Dark and High-Contrast Light console themes.
  */
 export const QrCode: React.FC<QrCodeProps> = ({
   value,
@@ -47,8 +48,8 @@ export const QrCode: React.FC<QrCodeProps> = ({
         backgroundColor: bgColor,
         padding: '12px',
         borderRadius: '12px',
-        border: '1px solid #262626',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
+        border: `2px solid ${oledTheme.colors.borderStrong}`,
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)',
         ...style,
       }}
     >
@@ -57,6 +58,8 @@ export const QrCode: React.FC<QrCodeProps> = ({
         height={size}
         viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
         shapeRendering="crispEdges"
+        aria-label="CODICE QR DI COLLEGAMENTO"
+        role="img"
         style={{ display: 'block', borderRadius: '4px' }}
       >
         <rect width="100%" height="100%" fill={bgColor} />

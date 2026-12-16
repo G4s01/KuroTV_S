@@ -33,7 +33,7 @@ export const Button: React.FC<ButtonProps> = ({
   switch (variant) {
     case 'primary':
       bg = isActive
-        ? '#B80710'
+        ? oledTheme.colors.primaryActive
         : isHovered && !isDisabled
         ? oledTheme.colors.primaryHover
         : oledTheme.colors.primary;
@@ -42,24 +42,24 @@ export const Button: React.FC<ButtonProps> = ({
       break;
     case 'secondary':
       bg = isActive
-        ? '#222222'
+        ? oledTheme.colors.surfaceActive
         : isHovered && !isDisabled
-        ? '#1C1C1C'
+        ? oledTheme.colors.surfaceHover
         : oledTheme.colors.surface;
       textColor = oledTheme.colors.text;
-      borderColor = oledTheme.colors.border;
+      borderColor = oledTheme.colors.borderStrong;
       break;
     case 'danger':
       bg = isActive
-        ? '#991B1B'
+        ? oledTheme.colors.dangerActive
         : isHovered && !isDisabled
-        ? '#DC2626'
-        : 'rgba(239, 68, 68, 0.15)';
-      textColor = isHovered ? '#FFFFFF' : oledTheme.colors.error;
+        ? oledTheme.colors.dangerHover
+        : oledTheme.colors.errorSoft;
+      textColor = isHovered && !isDisabled ? '#FFFFFF' : oledTheme.colors.error;
       borderColor = oledTheme.colors.error;
       break;
     case 'ghost':
-      bg = isHovered && !isDisabled ? 'rgba(255, 255, 255, 0.08)' : 'transparent';
+      bg = isHovered && !isDisabled ? oledTheme.colors.ghostHover : 'transparent';
       textColor = oledTheme.colors.textSecondary;
       borderColor = 'transparent';
       break;
@@ -102,20 +102,21 @@ export const Button: React.FC<ButtonProps> = ({
         borderRadius: oledTheme.radius.sm,
         cursor: isDisabled ? 'not-allowed' : 'pointer',
         opacity: isDisabled ? 0.6 : 1,
-        transition: 'all 0.15s ease',
-        outline: 'none',
+        transition: 'background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease',
         ...style,
       }}
       {...props}
     >
       {loading ? (
         <span
+          aria-hidden="true"
           style={{
             display: 'inline-block',
             width: '14px',
             height: '14px',
-            border: '2px solid rgba(255, 255, 255, 0.3)',
-            borderTopColor: '#FFFFFF',
+            border: '2px solid transparent',
+            borderTopColor: 'currentColor',
+            borderRightColor: 'currentColor',
             borderRadius: '50%',
             animation: 'kuro-spin 0.6s linear infinite',
           }}
@@ -124,11 +125,6 @@ export const Button: React.FC<ButtonProps> = ({
         icon
       )}
       {children}
-      <style>{`
-        @keyframes kuro-spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </button>
   );
 };

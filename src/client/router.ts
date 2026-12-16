@@ -1,6 +1,11 @@
-export type DashboardTab = 'library' | 'profiles' | 'devices' | 'mal' | 'backup';
+export type DashboardTab = 'library' | 'profiles' | 'devices' | 'mal' | 'settings' | 'backup';
 
-export type LibraryTab = 'continue_watching' | 'favorites' | 'history';
+export type LibraryTab =
+  | 'continue_watching'
+  | 'favorites'
+  | 'history'
+  | 'progress'
+  | 'searches';
 
 export type AppRoute =
   | { kind: 'pair'; code: string }
@@ -19,6 +24,7 @@ const DASHBOARD_TAB_PATHS: Record<DashboardTab, string> = {
   profiles: '/profiles',
   devices: '/devices',
   mal: '/mal',
+  settings: '/settings',
   backup: '/backup',
 };
 
@@ -26,6 +32,8 @@ const LIBRARY_SUBTAB_PATHS: Record<LibraryTab, string> = {
   continue_watching: '/library',
   favorites: '/library/favorites',
   history: '/library/history',
+  progress: '/library/progress',
+  searches: '/library/searches',
 };
 
 export function normalizePathname(pathname: string): string {
@@ -107,6 +115,24 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
     };
   }
 
+  if (lower === '/library/progress') {
+    return {
+      kind: 'dashboard',
+      tab: 'library',
+      libraryTab: 'progress',
+      canonicalPath: '/library/progress',
+    };
+  }
+
+  if (lower === '/library/searches') {
+    return {
+      kind: 'dashboard',
+      tab: 'library',
+      libraryTab: 'searches',
+      canonicalPath: '/library/searches',
+    };
+  }
+
   if (lower === '/profiles') {
     return {
       kind: 'dashboard',
@@ -131,6 +157,15 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
       tab: 'mal',
       libraryTab: 'continue_watching',
       canonicalPath: '/mal',
+    };
+  }
+
+  if (lower === '/settings') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      canonicalPath: '/settings',
     };
   }
 
@@ -162,6 +197,8 @@ export function getRouteTitle(route: AppRoute): string {
     case 'library':
       if (route.libraryTab === 'favorites') return 'FAVORITES — LIBRERIA — KUROSYNC';
       if (route.libraryTab === 'history') return 'WATCH HISTORY — LIBRERIA — KUROSYNC';
+      if (route.libraryTab === 'progress') return 'PROGRESSI EPISODI — LIBRERIA — KUROSYNC';
+      if (route.libraryTab === 'searches') return 'CRONOLOGIA RICERCHE — LIBRERIA — KUROSYNC';
       return 'LIBRERIA — KUROSYNC';
     case 'profiles':
       return 'PROFILI — KUROSYNC';
@@ -169,6 +206,8 @@ export function getRouteTitle(route: AppRoute): string {
       return 'DISPOSITIVI — KUROSYNC';
     case 'mal':
       return 'MYANIMELIST — KUROSYNC';
+    case 'settings':
+      return 'IMPOSTAZIONI — KUROSYNC';
     case 'backup':
       return 'BACKUP — KUROSYNC';
   }

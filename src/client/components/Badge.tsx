@@ -21,43 +21,39 @@ export const Badge: React.FC<BadgeProps> = ({
   variant = 'default',
   style,
 }) => {
-  let background: string = 'rgba(255, 255, 255, 0.08)';
+  let background: string = oledTheme.colors.badgeNeutralBg;
   let color: string = oledTheme.colors.textSecondary;
   let borderColor: string = oledTheme.colors.border;
 
   switch (variant) {
     case 'in-pari':
-      background = 'rgba(16, 185, 129, 0.15)';
-      color = '#10B981';
-      borderColor = '#10B981';
-      break;
     case 'success':
-      background = 'rgba(16, 185, 129, 0.15)';
+      background = oledTheme.colors.successSoft;
       color = oledTheme.colors.success;
       borderColor = oledTheme.colors.success;
       break;
     case 'warning':
-      background = 'rgba(245, 158, 11, 0.15)';
+      background = oledTheme.colors.warningSoft;
       color = oledTheme.colors.warning;
       borderColor = oledTheme.colors.warning;
       break;
     case 'danger':
-      background = 'rgba(239, 68, 68, 0.15)';
+      background = oledTheme.colors.errorSoft;
       color = oledTheme.colors.error;
       borderColor = oledTheme.colors.error;
       break;
     case 'accent':
-      background = 'rgba(229, 9, 20, 0.15)';
+      background = oledTheme.colors.primarySoft;
       color = oledTheme.colors.primary;
       borderColor = oledTheme.colors.primary;
       break;
     case 'info':
-      background = 'rgba(59, 130, 246, 0.15)';
+      background = oledTheme.colors.infoSoft;
       color = oledTheme.colors.info;
       borderColor = oledTheme.colors.info;
       break;
     default:
-      background = 'rgba(255, 255, 255, 0.08)';
+      background = oledTheme.colors.badgeNeutralBg;
       color = oledTheme.colors.textSecondary;
       borderColor = oledTheme.colors.border;
   }

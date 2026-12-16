@@ -2,13 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { oledTheme, FONT_MONO } from '../theme';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { ThemeToggle } from './ThemeToggle';
 import {
   TvIcon,
   MobileIcon,
   LogOutIcon,
-  DownloadIcon,
-  KeyIcon,
-  UserIcon,
   PlusIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -23,10 +21,7 @@ interface NavbarProps {
   onOpenCreateProfile?: () => void;
   onOpenMobilePair: () => void;
   onOpenTvPair: () => void;
-  onOpenBackup: () => void;
-  onOpenSecurity: () => void;
   onLogout: () => void;
-  currentRoute: string;
   onNavigate: (route: string) => void;
 }
 
@@ -37,16 +32,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCreateProfile,
   onOpenMobilePair,
   onOpenTvPair,
-  onOpenBackup,
-  onOpenSecurity,
   onLogout,
-  currentRoute,
   onNavigate,
 }) => {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isAddHover, setIsAddHover] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,7 +53,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, []);
 
-  // Close dropdown on outside click or Escape key
   useEffect(() => {
     if (!isDropdownOpen) return;
 
@@ -92,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        backgroundColor: '#000000',
+        backgroundColor: oledTheme.colors.background,
         borderBottom: `1px solid ${oledTheme.colors.border}`,
         padding: '12px 20px',
       }}
@@ -129,6 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
           >
             <span
+              aria-hidden="true"
               style={{
                 display: 'inline-block',
                 width: '12px',
@@ -143,7 +136,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 fontWeight: 900,
                 fontSize: '18px',
                 letterSpacing: '0.1em',
-                color: '#FFFFFF',
+                color: oledTheme.colors.text,
               }}
             >
               KUROSYNC
@@ -155,9 +148,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </Badge>
         </div>
 
-        {/* Profile & Actions */}
+        {/* Profile Switcher, Theme & Quick Pairing Actions */}
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          {/* Profile Switcher & Add Profile Dropdown */}
           {profiles.length > 0 && (
             <div ref={dropdownRef} style={{ position: 'relative' }}>
               <div
@@ -165,16 +157,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   backgroundColor: oledTheme.colors.card,
-                  border: `1px solid ${isDropdownOpen ? oledTheme.colors.primary : oledTheme.colors.border}`,
+                  border: `1px solid ${isDropdownOpen ? oledTheme.colors.primary : oledTheme.colors.borderStrong}`,
                   borderRadius: oledTheme.radius.sm,
                   transition: 'border-color 0.15s ease',
                 }}
               >
-                {/* Dropdown toggle button */}
                 <button
                   type="button"
                   onClick={() => setIsDropdownOpen((prev) => !prev)}
                   aria-label="MENÙ PROFILI"
+                  aria-expanded={isDropdownOpen}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -183,14 +175,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     border: 'none',
                     padding: '6px 10px',
                     cursor: 'pointer',
-                    color: '#FFFFFF',
+                    color: oledTheme.colors.text,
                     fontFamily: FONT_MONO,
                     fontSize: '12px',
-                    fontWeight: 600,
-                    outline: 'none',
+                    fontWeight: 700,
                   }}
                 >
                   <span
+                    aria-hidden="true"
                     style={{
                       display: 'inline-block',
                       width: '10px',
@@ -201,6 +193,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   />
                   <span>{activeProfile?.name ? activeProfile.name.toUpperCase() : 'SELEZIONA PROFILO'}</span>
                   <span
+                    aria-hidden="true"
                     style={{
                       display: 'inline-flex',
                       transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
@@ -212,7 +205,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </button>
 
-                {/* Quick Add Profile icon button right in the header bar */}
                 {onOpenCreateProfile && (
                   <button
                     type="button"
@@ -227,43 +219,41 @@ export const Navbar: React.FC<NavbarProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      width: '26px',
-                      height: '24px',
+                      width: '28px',
+                      height: '26px',
                       background: 'transparent',
                       border: 'none',
                       borderLeft: `1px solid ${oledTheme.colors.border}`,
-                      color: oledTheme.colors.textSecondary,
+                      color: oledTheme.colors.success,
                       cursor: 'pointer',
                       padding: 0,
-                      marginRight: '2px',
-                      transition: 'color 0.15s ease, background-color 0.15s ease',
+                      transition: 'background-color 0.15s ease',
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.color = '#FFFFFF';
-                      e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+                      e.currentTarget.style.backgroundColor = oledTheme.colors.ghostHover;
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.color = oledTheme.colors.textSecondary;
                       e.currentTarget.style.backgroundColor = 'transparent';
                     }}
                   >
-                    <PlusIcon size={13} color="#10B981" aria-hidden="true" />
+                    <PlusIcon size={13} color={oledTheme.colors.success} aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              {/* Dropdown Menu Popover */}
               {isDropdownOpen && (
                 <div
+                  role="menu"
+                  aria-label="ELENCO PROFILI"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 6px)',
                     right: 0,
                     minWidth: '220px',
-                    backgroundColor: '#0F0F0F',
-                    border: `1px solid ${oledTheme.colors.border}`,
+                    backgroundColor: oledTheme.colors.modalBg,
+                    border: `1px solid ${oledTheme.colors.borderStrong}`,
                     borderRadius: oledTheme.radius.sm,
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.85)',
+                    boxShadow: oledTheme.colors.modalShadow,
                     zIndex: 110,
                     overflow: 'hidden',
                     display: 'flex',
@@ -284,8 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     PROFILI
                   </div>
 
-                  {/* Profile list items */}
-                  <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                  <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
                     {profiles.map((p) => {
                       const isActive = p.id === activeProfileId;
                       const color = p.avatarColor || p.avatar_color || '#E50914';
@@ -293,6 +282,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <button
                           key={p.id}
                           type="button"
+                          role="menuitemradio"
+                          aria-checked={isActive}
                           onClick={() => {
                             onSelectProfile(p.id);
                             setIsDropdownOpen(false);
@@ -304,8 +295,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                             justifyContent: 'space-between',
                             padding: '9px 12px',
                             border: 'none',
-                            backgroundColor: isActive ? 'rgba(229, 9, 20, 0.12)' : 'transparent',
-                            color: isActive ? '#FFFFFF' : oledTheme.colors.textSecondary,
+                            backgroundColor: isActive ? oledTheme.colors.primarySoft : 'transparent',
+                            color: oledTheme.colors.text,
                             fontFamily: FONT_MONO,
                             fontSize: '12px',
                             fontWeight: isActive ? 700 : 500,
@@ -315,17 +306,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.backgroundColor = isActive
-                              ? 'rgba(229, 9, 20, 0.22)'
-                              : '#1A1A1A';
+                              ? oledTheme.colors.primarySoft
+                              : oledTheme.colors.ghostHover;
                           }}
                           onMouseLeave={(e) => {
                             e.currentTarget.style.backgroundColor = isActive
-                              ? 'rgba(229, 9, 20, 0.12)'
+                              ? oledTheme.colors.primarySoft
                               : 'transparent';
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span
+                              aria-hidden="true"
                               style={{
                                 width: '8px',
                                 height: '8px',
@@ -335,19 +327,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                             />
                             <span>{p.name.toUpperCase()}</span>
                           </div>
-                          {isActive && <CheckIcon size={14} color="#10B981" aria-hidden="true" />}
+                          {isActive && <CheckIcon size={14} color={oledTheme.colors.success} aria-hidden="true" />}
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Add profile button inside the dropdown */}
                   {onOpenCreateProfile && (
                     <div
                       style={{
                         padding: '8px',
                         borderTop: `1px solid ${oledTheme.colors.border}`,
-                        backgroundColor: '#0A0A0A',
+                        backgroundColor: oledTheme.colors.surfaceSubtle,
                       }}
                     >
                       <button
@@ -356,6 +347,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                           setIsDropdownOpen(false);
                           onOpenCreateProfile();
                         }}
+                        onMouseEnter={() => setIsAddHover(true)}
+                        onMouseLeave={() => setIsAddHover(false)}
                         style={{
                           width: '100%',
                           display: 'flex',
@@ -364,26 +357,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                           gap: '6px',
                           padding: '7px 10px',
                           borderRadius: oledTheme.radius.sm,
-                          border: '1px solid rgba(229, 9, 20, 0.5)',
-                          backgroundColor: 'rgba(229, 9, 20, 0.12)',
-                          color: '#FFFFFF',
+                          border: `1px solid ${oledTheme.colors.primary}`,
+                          backgroundColor: isAddHover ? oledTheme.colors.primary : oledTheme.colors.primarySoft,
+                          color: isAddHover ? '#FFFFFF' : oledTheme.colors.primary,
                           fontFamily: FONT_MONO,
                           fontSize: '11px',
                           fontWeight: 700,
                           letterSpacing: '0.05em',
                           cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = '#E50914';
-                          e.currentTarget.style.borderColor = '#E50914';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = 'rgba(229, 9, 20, 0.12)';
-                          e.currentTarget.style.borderColor = 'rgba(229, 9, 20, 0.5)';
+                          transition: 'background-color 0.15s ease, color 0.15s ease',
                         }}
                       >
-                        <PlusIcon size={13} />
+                        <PlusIcon size={13} color="currentColor" aria-hidden="true" />
                         <span>AGGIUNGI PROFILO</span>
                       </button>
                     </div>
@@ -393,56 +378,33 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          {/* Quick Mobile Pair Button */}
+          <ThemeToggle variant="compact" />
+
           <Button
             variant="secondary"
             size="sm"
             onClick={onOpenMobilePair}
-            icon={<MobileIcon size={14} color="#3B82F6" aria-hidden="true" />}
+            icon={<MobileIcon size={14} color={oledTheme.colors.info} aria-hidden="true" />}
             title="COLLEGA SMARTPHONE"
           >
             ACCOPPIA MOBILE
           </Button>
 
-          {/* Quick TV Pair Button */}
           <Button
             variant="secondary"
             size="sm"
             onClick={onOpenTvPair}
-            icon={<TvIcon size={14} color="#E50914" aria-hidden="true" />}
+            icon={<TvIcon size={14} color={oledTheme.colors.primary} aria-hidden="true" />}
             title="ACCOPPIA ANDROID TV"
           >
             ACCOPPIA TV
           </Button>
 
-          {/* Backup Shortcut */}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenBackup}
-            icon={<DownloadIcon size={14} color="#F59E0B" aria-hidden="true" />}
-            title="BACKUP & RIPRISTINO"
-          >
-            BACKUP
-          </Button>
-
-          {/* Security / Password Shortcut */}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenSecurity}
-            icon={<KeyIcon size={14} color="#F59E0B" aria-hidden="true" />}
-            title="SICUREZZA E MASTER PASSWORD"
-          >
-            SICUREZZA
-          </Button>
-
-          {/* Logout */}
           <Button
             variant="ghost"
             size="sm"
             onClick={onLogout}
-            icon={<LogOutIcon size={14} color="#EF4444" aria-hidden="true" />}
+            icon={<LogOutIcon size={14} color={oledTheme.colors.error} aria-hidden="true" />}
             title="DISCONNETTI"
             aria-label="DISCONNETTI"
           />

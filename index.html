@@ -1,63 +1,221 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="KuroSync — Personal Cloudflare Sync Console for KuroTV Mobile & Android TV" />
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          var stored = localStorage.getItem('kurosync-theme');
+          if (stored === 'light' || stored === 'dark') {
+            theme = stored;
+          }
+        } catch (e) {}
+        document.documentElement.dataset.theme = theme;
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.setAttribute('content', theme);
+        var tcMeta = document.querySelector('meta[name="theme-color"]');
+        if (tcMeta) tcMeta.setAttribute('content', theme === 'light' ? '#F4F4F5' : '#000000');
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/icon.png" />
     <title>KUROSYNC — PERSONAL CLOUDFLARE SYNC CONSOLE</title>
     <style>
+      :root {
+        color-scheme: dark;
+        --ks-bg: #000000;
+        --ks-card: #0D0D0D;
+        --ks-modal-bg: #0A0A0A;
+        --ks-input-bg: #050505;
+        --ks-surface: #121212;
+        --ks-surface-subtle: #171717;
+        --ks-surface-elevated: #1E1E1E;
+        --ks-surface-hover: #1C1C1C;
+        --ks-surface-active: #262626;
+        --ks-border: #262626;
+        --ks-border-strong: #71717A;
+        --ks-border-active: #E50914;
+        --ks-text: #FFFFFF;
+        --ks-text-secondary: #E5E5E5;
+        --ks-text-muted: #A3A3A3;
+        --ks-primary: #E50914;
+        --ks-primary-hover: #F40612;
+        --ks-primary-active: #B80710;
+        --ks-primary-soft: rgba(229, 9, 20, 0.16);
+        --ks-primary-glow: rgba(229, 9, 20, 0.08);
+        --ks-success: #10B981;
+        --ks-success-soft: rgba(16, 185, 129, 0.15);
+        --ks-success-ink: #000000;
+        --ks-warning: #F59E0B;
+        --ks-warning-soft: rgba(245, 158, 11, 0.15);
+        --ks-error: #EF4444;
+        --ks-error-soft: rgba(239, 68, 68, 0.15);
+        --ks-danger-hover: #DC2626;
+        --ks-danger-active: #991B1B;
+        --ks-info: #3B82F6;
+        --ks-info-soft: rgba(59, 130, 246, 0.15);
+        --ks-pink: #EC4899;
+        --ks-pink-soft: rgba(236, 72, 153, 0.15);
+        --ks-mal: #2E51A2;
+        --ks-mal-text: #60A5FA;
+        --ks-badge-neutral-bg: rgba(255, 255, 255, 0.08);
+        --ks-ghost-hover: rgba(255, 255, 255, 0.08);
+        --ks-overlay: rgba(0, 0, 0, 0.85);
+        --ks-modal-shadow: 0 20px 40px rgba(0, 0, 0, 0.95), 0 0 20px rgba(229, 9, 20, 0.08);
+        --ks-focus-ring: #FFFFFF;
+        --ks-scrollbar-thumb: #3F3F46;
+        --ks-scrollbar-track: #000000;
+        accent-color: var(--ks-primary);
+      }
+
+      :root[data-theme="light"],
+      :root:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+        --ks-bg: #F4F4F5;
+        --ks-card: #FFFFFF;
+        --ks-modal-bg: #FFFFFF;
+        --ks-input-bg: #FFFFFF;
+        --ks-surface: #E4E4E7;
+        --ks-surface-subtle: #F4F4F5;
+        --ks-surface-elevated: #FFFFFF;
+        --ks-surface-hover: #E4E4E7;
+        --ks-surface-active: #D4D4D8;
+        --ks-border: #A1A1AA;
+        --ks-border-strong: #52525B;
+        --ks-border-active: #C80711;
+        --ks-text: #09090B;
+        --ks-text-secondary: #27272A;
+        --ks-text-muted: #52525B;
+        --ks-primary: #C80711;
+        --ks-primary-hover: #A1050D;
+        --ks-primary-active: #86040B;
+        --ks-primary-soft: rgba(200, 7, 17, 0.10);
+        --ks-primary-glow: rgba(200, 7, 17, 0.06);
+        --ks-success: #047857;
+        --ks-success-soft: rgba(4, 120, 87, 0.12);
+        --ks-success-ink: #FFFFFF;
+        --ks-warning: #92400E;
+        --ks-warning-soft: rgba(146, 64, 14, 0.12);
+        --ks-error: #B91C1C;
+        --ks-error-soft: rgba(185, 28, 28, 0.10);
+        --ks-danger-hover: #991B1B;
+        --ks-danger-active: #7F1D1D;
+        --ks-info: #1D4ED8;
+        --ks-info-soft: rgba(29, 78, 216, 0.10);
+        --ks-pink: #BE185D;
+        --ks-pink-soft: rgba(190, 24, 93, 0.10);
+        --ks-mal: #2E51A2;
+        --ks-mal-text: #2E51A2;
+        --ks-badge-neutral-bg: rgba(9, 9, 11, 0.06);
+        --ks-ghost-hover: rgba(9, 9, 11, 0.08);
+        --ks-overlay: rgba(9, 9, 11, 0.55);
+        --ks-modal-shadow: 0 20px 44px rgba(9, 9, 11, 0.25);
+        --ks-focus-ring: #09090B;
+        --ks-scrollbar-thumb: #71717A;
+        --ks-scrollbar-track: #E4E4E7;
+        accent-color: var(--ks-primary);
+      }
+
+      @media (forced-colors: active) {
+        :root {
+          --ks-bg: Canvas;
+          --ks-card: Canvas;
+          --ks-surface: Canvas;
+          --ks-text: CanvasText;
+          --ks-text-secondary: CanvasText;
+          --ks-text-muted: GrayText;
+          --ks-border: ButtonBorder;
+          --ks-border-strong: ButtonBorder;
+          --ks-primary: Highlight;
+          --ks-focus-ring: Highlight;
+        }
+      }
+
       *, *::before, *::after {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
       }
+
       html, body {
         width: 100%;
         min-height: 100vh;
-        background-color: #000000;
-        color: #FFFFFF;
+        background-color: var(--ks-bg);
+        color: var(--ks-text);
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-        color-scheme: dark;
         overflow-x: hidden;
         text-transform: uppercase;
+        scrollbar-width: thin;
+        scrollbar-color: var(--ks-scrollbar-thumb) var(--ks-scrollbar-track);
       }
+
       #root {
         min-height: 100vh;
         display: flex;
         flex-direction: column;
       }
+
       input, button, select, option, textarea {
         font-family: inherit;
         text-transform: uppercase;
       }
+
       input::placeholder, textarea::placeholder {
+        color: var(--ks-text-muted);
+        opacity: 0.85;
         text-transform: uppercase;
       }
+
       input[type="password"], .raw-token, .code-preview, .raw-token::placeholder {
         text-transform: none;
       }
-      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-        outline: 2px solid #FFFFFF;
+
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible,
+      [role="switch"]:focus-visible {
+        outline: 2px solid var(--ks-focus-ring);
         outline-offset: 2px;
       }
-      /* Custom OLED Scrollbar */
-      ::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
+
+      @supports not (scrollbar-color: auto) {
+        html, body, * {
+          scrollbar-width: auto;
+        }
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: var(--ks-scrollbar-track);
+        }
+        ::-webkit-scrollbar-thumb {
+          background: var(--ks-scrollbar-thumb);
+          border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: var(--ks-primary);
+        }
       }
-      ::-webkit-scrollbar-track {
-        background: #000000;
+
+      @keyframes kuro-spin {
+        to { transform: rotate(360deg); }
       }
-      ::-webkit-scrollbar-thumb {
-        background: #262626;
-        border-radius: 3px;
+      @keyframes kuro-modal-fade {
+        from { opacity: 0; }
+        to { opacity: 1; }
       }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #E50914;
+      @keyframes kuro-modal-zoom {
+        from { opacity: 0; transform: scale(0.96) translateY(-6px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
       }
     </style>
   </head>

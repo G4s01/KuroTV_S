@@ -122,6 +122,33 @@ export interface WatchHistoryViewItem {
   updatedAt?: number;
 }
 
+export interface WatchProgressViewItem {
+  animeId: string;
+  animeTitle: string;
+  thumbnail?: string;
+  episodeId: string;
+  episodeNumber: number;
+  totalEpisodes?: string | number;
+  currentTime: number;
+  duration: number;
+  percentage: number;
+  isCompleted: boolean;
+  updatedAt?: number;
+  dataId?: string;
+  serverId?: string;
+}
+
+export interface SearchHistoryViewItem {
+  query: string;
+  timestamp: number;
+}
+
+export interface TombstoneViewItem {
+  type: string;
+  key: string;
+  deletedAt: number;
+}
+
 export interface PullLibraryResponse {
   serverTime: number;
   profile: { id: string; name: string };
@@ -129,12 +156,54 @@ export interface PullLibraryResponse {
     favorites: FavoriteViewItem[];
     continueWatching: ContinueWatchingViewItem[];
     watchHistory: WatchHistoryViewItem[];
-    watchProgress: any[];
+    watchProgress: WatchProgressViewItem[];
     sharedSettings: Record<string, any>;
-    searchHistory: any[];
+    searchHistory: SearchHistoryViewItem[];
     malAuth?: any | null;
   };
-  tombstones: Array<{ type: string; key: string; deletedAt: number }>;
+  tombstones: TombstoneViewItem[];
+}
+
+export interface AdminStatsResponse {
+  ok: boolean;
+  generatedAt: number;
+  counts: {
+    profiles: number;
+    devices: {
+      total: number;
+      active: number;
+      revoked: number;
+      mobile: number;
+      tv: number;
+      web: number;
+    };
+    favorites: number;
+    continueWatching: number;
+    watchHistory: number;
+    watchProgress: number;
+    sharedSettings: number;
+    malAuth: number;
+    tombstones: {
+      total: number;
+      expired: number;
+    };
+    pairingCodes: {
+      total: number;
+      pending: number;
+      expired: number;
+    };
+  };
+  retention: {
+    tombstoneDays: number;
+    pairingHours: number;
+  };
+}
+
+export interface AdminMaintenanceResponse {
+  ok: boolean;
+  purgedTombstones: number;
+  purgedPairingCodes: number;
+  ranAt: number;
 }
 
 export interface MalAccountSummary {
@@ -541,13 +610,32 @@ export class KuroSyncApi {
   }
 
   public async deleteLibraryItem(
-    type: 'continue_watching' | 'favorite' | 'watch_history',
+    type: 'continue_watching' | 'favorite' | 'watch_history' | 'watch_progress',
     key: string,
     profileId?: string
   ): Promise<void> {
     await this.pushDelta({
       profileId: profileId || this.activeProfileId || undefined,
       deletions: [{ type, key, deletedAt: Date.now() }],
+    });
+  }
+
+  public async deleteLibraryBatch(
+    deletions: Array<{ type: string; key: string; deletedAt?: number }>,
+    options?: {
+      profileId?: string;
+      searchHistory?: SearchHistoryViewItem[];
+    }
+  ): Promise<{ ok: boolean; serverTime: number; appliedCount: number }> {
+    const now = Date.now();
+    return this.pushDelta({
+      profileId: options?.profileId || this.activeProfileId || undefined,
+      searchHistory: options?.searchHistory,
+      deletions: deletions.map((d) => ({
+        type: d.type,
+        key: d.key,
+        deletedAt: d.deletedAt ?? now,
+      })),
     });
   }
 
@@ -561,11 +649,16 @@ export class KuroSyncApi {
     return this.request<any>(url);
   }
 
-  public async importBackup(payload: any): Promise<{ ok: boolean; message: string; counts?: any }> {
-    return this.request<{ ok: boolean; message: string; counts?: any }>('/api/sync/import', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+  public async importBackup(
+    payload: any
+  ): Promise<{ ok: boolean; restoredCount: number; message?: string; counts?: any }> {
+    return this.request<{ ok: boolean; restoredCount: number; message?: string; counts?: any }>(
+      '/api/sync/import',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
   }
 
   /**
@@ -618,6 +711,33 @@ export class KuroSyncApi {
     }>(`/api/mal/accounts/${encodeURIComponent(profileId)}`, {
       method: 'DELETE',
     });
+  }
+
+  /**
+   * Web Console Admin Diagnostics & D1 Maintenance
+   */
+  public async getAdminStats(): Promise<AdminStatsResponse> {
+    return this.request<AdminStatsResponse>('/api/admin/stats');
+  }
+
+  public async runAdminMaintenance(): Promise<AdminMaintenanceResponse> {
+    return this.request<AdminMaintenanceResponse>('/api/admin/maintenance', {
+      method: 'POST',
+    });
+  }
+
+  public async clearTombstones(payload: {
+    profileId: string;
+    entityType?: string;
+    entityKey?: string;
+  }): Promise<{ ok: boolean; profileId: string; deletedCount: number }> {
+    return this.request<{ ok: boolean; profileId: string; deletedCount: number }>(
+      '/api/admin/tombstones',
+      {
+        method: 'DELETE',
+        body: JSON.stringify(payload),
+      }
+    );
   }
 }
 

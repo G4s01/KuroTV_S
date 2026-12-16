@@ -12,6 +12,7 @@ interface CardProps {
 export const Card: React.FC<CardProps> = ({
   children,
   style,
+  className,
   onClick,
   hoverable = false,
 }) => {
@@ -19,6 +20,7 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <div
+      className={className}
       onClick={onClick}
       onMouseEnter={() => hoverable && setIsHovered(true)}
       onMouseLeave={() => hoverable && setIsHovered(false)}

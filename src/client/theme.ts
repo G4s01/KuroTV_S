@@ -1,32 +1,59 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
 /**
- * KuroSync OLED Design System Tokens & Helper Styles
- * Matches _reference/kurotv-mobile/unistyles.ts for pitch-black OLED displays.
+ * KuroSync Dual-Theme Design System (OLED Dark & High-Contrast Light).
+ * Backed by CSS custom properties (`--ks-*`) declared in `index.html`.
  */
+
+export type ThemeMode = 'dark' | 'light';
+
+export const THEME_STORAGE_KEY = 'kurosync-theme';
 
 export const FONT_MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 
-export const oledTheme = {
+export const themeVars = {
   colors: {
-    background: '#000000',
-    card: '#0D0D0D',
-    surface: '#121212',
-    surfaceSubtle: '#171717',
-    surfaceElevated: '#1E1E1E',
-    border: '#262626',
-    borderLight: '#333333',
-    borderActive: '#E50914',
-    text: '#FFFFFF',
-    textSecondary: '#A3A3A3',
-    textMuted: '#737373',
-    primary: '#E50914',
-    primaryHover: '#F40612',
-    accent: '#E50914',
-    success: '#10B981', // For [IN PARI] badge
-    warning: '#F59E0B',
-    error: '#EF4444',
-    info: '#3B82F6',
-    overlay: 'rgba(0, 0, 0, 0.85)',
+    background: 'var(--ks-bg)',
+    card: 'var(--ks-card)',
+    modalBg: 'var(--ks-modal-bg)',
+    inputBg: 'var(--ks-input-bg)',
+    surface: 'var(--ks-surface)',
+    surfaceSubtle: 'var(--ks-surface-subtle)',
+    surfaceElevated: 'var(--ks-surface-elevated)',
+    surfaceHover: 'var(--ks-surface-hover)',
+    surfaceActive: 'var(--ks-surface-active)',
+    border: 'var(--ks-border)',
+    borderLight: 'var(--ks-border-strong)',
+    borderStrong: 'var(--ks-border-strong)',
+    borderActive: 'var(--ks-border-active)',
+    text: 'var(--ks-text)',
+    textSecondary: 'var(--ks-text-secondary)',
+    textMuted: 'var(--ks-text-muted)',
+    primary: 'var(--ks-primary)',
+    primaryHover: 'var(--ks-primary-hover)',
+    primaryActive: 'var(--ks-primary-active)',
+    primarySoft: 'var(--ks-primary-soft)',
+    accent: 'var(--ks-primary)',
+    success: 'var(--ks-success)',
+    successSoft: 'var(--ks-success-soft)',
+    successInk: 'var(--ks-success-ink)',
+    warning: 'var(--ks-warning)',
+    warningSoft: 'var(--ks-warning-soft)',
+    error: 'var(--ks-error)',
+    errorSoft: 'var(--ks-error-soft)',
+    dangerHover: 'var(--ks-danger-hover)',
+    dangerActive: 'var(--ks-danger-active)',
+    info: 'var(--ks-info)',
+    infoSoft: 'var(--ks-info-soft)',
+    pink: 'var(--ks-pink)',
+    pinkSoft: 'var(--ks-pink-soft)',
+    mal: 'var(--ks-mal)',
+    malText: 'var(--ks-mal-text)',
+    badgeNeutralBg: 'var(--ks-badge-neutral-bg)',
+    ghostHover: 'var(--ks-ghost-hover)',
+    overlay: 'var(--ks-overlay)',
+    modalShadow: 'var(--ks-modal-shadow)',
   },
   spacing: {
     xs: '4px',
@@ -48,7 +75,10 @@ export const oledTheme = {
   },
 } as const;
 
-export type OLEDTheme = typeof oledTheme;
+/** Retro-compatible alias mapped directly onto theme-aware CSS variables. */
+export const oledTheme = themeVars;
+
+export type OLEDTheme = typeof themeVars;
 
 export const commonStyles = {
   container: {
@@ -58,22 +88,32 @@ export const commonStyles = {
     width: '100%',
   },
   card: {
-    backgroundColor: oledTheme.colors.card,
-    border: `1px solid ${oledTheme.colors.border}`,
-    borderRadius: oledTheme.radius.md,
+    backgroundColor: themeVars.colors.card,
+    border: `1px solid ${themeVars.colors.border}`,
+    borderRadius: themeVars.radius.md,
     padding: '20px',
   },
   input: {
     width: '100%',
-    backgroundColor: '#050505',
-    color: oledTheme.colors.text,
-    border: `1px solid ${oledTheme.colors.border}`,
-    borderRadius: oledTheme.radius.sm,
+    backgroundColor: themeVars.colors.inputBg,
+    color: themeVars.colors.text,
+    border: `1px solid ${themeVars.colors.borderStrong}`,
+    borderRadius: themeVars.radius.sm,
     padding: '10px 14px',
     fontSize: '14px',
     fontFamily: FONT_MONO,
-    outline: 'none',
-    transition: 'border-color 0.15s ease',
+    transition: 'border-color 0.15s ease, background-color 0.15s ease',
+    boxSizing: 'border-box' as const,
+  },
+  label: {
+    display: 'block',
+    fontFamily: FONT_MONO,
+    fontSize: '11px',
+    fontWeight: 700,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    color: themeVars.colors.textSecondary,
+    marginBottom: '6px',
   },
   monoHeading: {
     fontFamily: FONT_MONO,
@@ -82,3 +122,124 @@ export const commonStyles = {
     fontWeight: 700,
   },
 };
+
+/**
+ * Computes an accessible foreground ink (`#FFFFFF` or `#09090B`) for arbitrary badge hex colors
+ * across both Dark OLED and Light High-Contrast modes.
+ */
+export function getContrastTextColor(hexColor: string): '#FFFFFF' | '#09090B' {
+  const cleaned = (hexColor || '').trim().replace(/^#/, '');
+  const expanded =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (!/^[0-9a-fA-F]{6}$/.test(expanded)) {
+    return '#FFFFFF';
+  }
+  const r = parseInt(expanded.slice(0, 2), 16) / 255;
+  const g = parseInt(expanded.slice(2, 4), 16) / 255;
+  const b = parseInt(expanded.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return lum > 0.34 ? '#09090B' : '#FFFFFF';
+}
+
+export function readStoredTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'dark';
+  try {
+    const val = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (val === 'light' || val === 'dark') {
+      return val;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'light' || attr === 'dark') return attr;
+  }
+  return 'dark';
+}
+
+export function applyThemeToDocument(theme: ThemeMode): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.theme = theme;
+  const csMeta = document.querySelector('meta[name="color-scheme"]');
+  if (csMeta) csMeta.setAttribute('content', theme);
+  const tcMeta = document.querySelector('meta[name="theme-color"]');
+  if (tcMeta) tcMeta.setAttribute('content', theme === 'light' ? '#F4F4F5' : '#000000');
+}
+
+interface ThemeContextValue {
+  theme: ThemeMode;
+  isDark: boolean;
+  setTheme: (next: ThemeMode) => void;
+  toggleTheme: () => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue>({
+  theme: 'dark',
+  isDark: true,
+  setTheme: () => {},
+  toggleTheme: () => {},
+});
+
+export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+        setThemeState(e.newValue);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const setTheme = useCallback((next: ThemeMode) => {
+    setThemeState(next);
+    applyThemeToDocument(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Theme still applies in-memory if persistence is blocked
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      applyThemeToDocument(next);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore persistence errors
+      }
+      return next;
+    });
+  }, []);
+
+  const value = useMemo<ThemeContextValue>(
+    () => ({
+      theme,
+      isDark: theme === 'dark',
+      setTheme,
+      toggleTheme,
+    }),
+    [theme, setTheme, toggleTheme]
+  );
+
+  return React.createElement(ThemeContext.Provider, { value }, children);
+};
+
+export function useTheme(): ThemeContextValue {
+  return useContext(ThemeContext);
+}

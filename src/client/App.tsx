@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { oledTheme, FONT_MONO } from './theme';
+import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor } from './theme';
 import { Navbar } from './components/Navbar';
 import { SetupWizard } from './views/SetupWizard';
 import { MasterLogin } from './views/MasterLogin';
@@ -7,11 +7,11 @@ import { TvPairView } from './views/TvPairView';
 import { LibraryView } from './views/Dashboard/LibraryView';
 import { ProfilesView } from './views/Dashboard/ProfilesView';
 import { DevicesView } from './views/Dashboard/DevicesView';
+import { SettingsView } from './views/Dashboard/SettingsView';
 import { BackupView } from './views/Dashboard/BackupView';
 import { MalView, type MalViewStatusMessage } from './views/Dashboard/MalView';
 import { Modal } from './components/Modal';
 import { MobilePairModal } from './components/MobilePairModal';
-import { SecurityModal } from './components/SecurityModal';
 import { Button } from './components/Button';
 import { completeMalOAuthFromSearch } from './malOAuth';
 import {
@@ -19,7 +19,9 @@ import {
   UserIcon,
   TvIcon,
   MalIcon,
+  SlidersIcon,
   DownloadIcon,
+  CheckIcon,
 } from './components/Icons';
 import {
   DEFAULT_APP_TITLE,
@@ -72,8 +74,6 @@ export const App: React.FC = () => {
   const [isMobilePairModalOpen, setIsMobilePairModalOpen] = useState(false);
   const [isTvPairModalOpen, setIsTvPairModalOpen] = useState(false);
   const [devicesRefreshTick, setDevicesRefreshTick] = useState(0);
-  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
-  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isCreateProfileModalOpen, setIsCreateProfileModalOpen] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileColor, setNewProfileColor] = useState('#E50914');
@@ -81,6 +81,7 @@ export const App: React.FC = () => {
   const [createProfileError, setCreateProfileError] = useState<string | null>(null);
   const [malAccounts, setMalAccounts] = useState<MalAccountSummary[]>([]);
   const [malPreselectProfileId, setMalPreselectProfileId] = useState<string | null>(null);
+  const [devicesPreselectProfileId, setDevicesPreselectProfileId] = useState<string | null>(null);
   const [malStatusBanner, setMalStatusBanner] = useState<MalViewStatusMessage | null>(null);
   const [malRefreshTick, setMalRefreshTick] = useState(0);
   const [pendingMalCallbackSearch, setPendingMalCallbackSearch] = useState<string | null>(() => {
@@ -108,7 +109,6 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Parse path and query params on mount & on popstate
   const updateRouteFromLocation = useCallback(() => {
     if (typeof window === 'undefined') return;
     const nextLoc = readBrowserLocation();
@@ -125,7 +125,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('popstate', updateRouteFromLocation);
   }, [updateRouteFromLocation]);
 
-  // Normalize non-canonical dashboard paths (e.g. /mal/ or unknown paths) without breaking /pair or /mal-callback
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (route.kind === 'dashboard' && locationState.pathname !== route.canonicalPath) {
@@ -135,7 +134,6 @@ export const App: React.FC = () => {
     }
   }, [route, locationState.pathname, locationState.search]);
 
-  // Keep browser tab title synchronized with the active section (CAPS LOCK)
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (loadingHealth) {
@@ -169,7 +167,6 @@ export const App: React.FC = () => {
     [updateRouteFromLocation]
   );
 
-  // Check health and initialization state
   const checkInstanceHealth = useCallback(async () => {
     setLoadingHealth(true);
     try {
@@ -186,7 +183,6 @@ export const App: React.FC = () => {
     checkInstanceHealth();
   }, [checkInstanceHealth]);
 
-  // Load profiles when authenticated
   const loadProfiles = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
@@ -201,7 +197,6 @@ export const App: React.FC = () => {
         setActiveProfileId(selectedId);
       }
     } catch {
-      // If unauthorized, clear session
       setIsAuthenticated(false);
       api.logout();
     }
@@ -229,7 +224,6 @@ export const App: React.FC = () => {
     setActiveProfileId(id);
   }, []);
 
-  // Complete MyAnimeList OAuth 2.0 PKCE callback redirect (/mal-callback)
   useEffect(() => {
     if (!isAuthenticated || !pendingMalCallbackSearch || typeof window === 'undefined') return;
 
@@ -304,13 +298,12 @@ export const App: React.FC = () => {
     loadProfiles();
   };
 
-  // Loading Screen
   if (loadingHealth) {
     return (
       <div
         style={{
           minHeight: '100vh',
-          backgroundColor: '#000000',
+          backgroundColor: oledTheme.colors.background,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -319,12 +312,13 @@ export const App: React.FC = () => {
         }}
       >
         <span
+          aria-hidden="true"
           style={{
             display: 'inline-block',
             width: '28px',
             height: '28px',
-            border: '2px solid rgba(229, 9, 20, 0.3)',
-            borderTopColor: '#E50914',
+            border: `2px solid ${oledTheme.colors.primarySoft}`,
+            borderTopColor: oledTheme.colors.primary,
             borderRadius: '50%',
             animation: 'kuro-spin 0.6s linear infinite',
           }}
@@ -337,26 +331,20 @@ export const App: React.FC = () => {
             color: oledTheme.colors.textMuted,
           }}
         >
-          CONNECTING TO KUROSYNC...
+          CONNESSIONE A KUROSYNC...
         </span>
-        <style>{`
-          @keyframes kuro-spin { to { transform: rotate(360deg); } }
-        `}</style>
       </div>
     );
   }
 
-  // First Run: Setup Wizard
   if (health && !health.initialized) {
     return <SetupWizard onSetupSuccess={handleSetupSuccess} />;
   }
 
-  // Not Authenticated: Master Login (or prompt login before /pair)
   if (!isAuthenticated) {
     return <MasterLogin onLoginSuccess={handleLoginSuccess} />;
   }
 
-  // Route: /pair TV Approval View
   if (route.kind === 'pair') {
     return (
       <TvPairView
@@ -370,13 +358,12 @@ export const App: React.FC = () => {
     );
   }
 
-  // Authenticated Dashboard
   return (
     <div
       style={{
         minHeight: '100vh',
-        backgroundColor: '#000000',
-        color: '#FFFFFF',
+        backgroundColor: oledTheme.colors.background,
+        color: oledTheme.colors.text,
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -393,14 +380,10 @@ export const App: React.FC = () => {
         }}
         onOpenMobilePair={() => setIsMobilePairModalOpen(true)}
         onOpenTvPair={() => setIsTvPairModalOpen(true)}
-        onOpenBackup={() => setIsBackupModalOpen(true)}
-        onOpenSecurity={() => setIsSecurityModalOpen(true)}
         onLogout={handleLogout}
-        currentRoute={activeTab}
         onNavigate={(routePath) => navigate(routePath)}
       />
 
-      {/* Main Content Area */}
       <main
         style={{
           flex: 1,
@@ -413,7 +396,6 @@ export const App: React.FC = () => {
           gap: '24px',
         }}
       >
-        {/* Navigation Tabs */}
         <nav
           aria-label="SEZIONI CONSOLE"
           style={{
@@ -430,17 +412,17 @@ export const App: React.FC = () => {
               {
                 id: 'library',
                 label: 'LIBRERIA',
-                icon: <FilmIcon size={15} color="#E50914" aria-hidden="true" />,
+                icon: <FilmIcon size={15} color={oledTheme.colors.primary} aria-hidden="true" />,
               },
               {
                 id: 'profiles',
                 label: 'PROFILI',
-                icon: <UserIcon size={15} color="#3B82F6" aria-hidden="true" />,
+                icon: <UserIcon size={15} color={oledTheme.colors.info} aria-hidden="true" />,
               },
               {
                 id: 'devices',
                 label: 'DISPOSITIVI',
-                icon: <TvIcon size={15} color="#10B981" aria-hidden="true" />,
+                icon: <TvIcon size={15} color={oledTheme.colors.success} aria-hidden="true" />,
               },
               {
                 id: 'mal',
@@ -448,9 +430,14 @@ export const App: React.FC = () => {
                 icon: <MalIcon size={16} aria-hidden="true" />,
               },
               {
+                id: 'settings',
+                label: 'IMPOSTAZIONI',
+                icon: <SlidersIcon size={15} color={oledTheme.colors.warning} aria-hidden="true" />,
+              },
+              {
                 id: 'backup',
                 label: 'BACKUP',
-                icon: <DownloadIcon size={15} color="#F59E0B" aria-hidden="true" />,
+                icon: <DownloadIcon size={15} color={oledTheme.colors.warning} aria-hidden="true" />,
               },
             ] as const
           ).map((tab) => {
@@ -480,8 +467,8 @@ export const App: React.FC = () => {
                   textDecoration: 'none',
                   borderRadius: oledTheme.radius.sm,
                   border: `1px solid ${isActive ? oledTheme.colors.primary : 'transparent'}`,
-                  backgroundColor: isActive ? 'rgba(229, 9, 20, 0.15)' : 'transparent',
-                  color: isActive ? '#FFFFFF' : oledTheme.colors.textSecondary,
+                  backgroundColor: isActive ? oledTheme.colors.primarySoft : 'transparent',
+                  color: isActive ? oledTheme.colors.text : oledTheme.colors.textSecondary,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
@@ -493,7 +480,6 @@ export const App: React.FC = () => {
           })}
         </nav>
 
-        {/* Tab Views */}
         {activeTab === 'library' && (
           <LibraryView
             activeProfileId={activeProfileId}
@@ -515,11 +501,18 @@ export const App: React.FC = () => {
               setMalPreselectProfileId(profileId);
               navigate(getDashboardTabPath('mal'));
             }}
+            onViewDevices={(profileId) => {
+              setDevicesPreselectProfileId(profileId);
+              navigate(getDashboardTabPath('devices'));
+            }}
           />
         )}
         {activeTab === 'devices' && (
           <DevicesView
             activeProfileId={activeProfileId}
+            profiles={profiles}
+            preselectedProfileFilter={devicesPreselectProfileId}
+            onClearPreselectedProfileFilter={() => setDevicesPreselectProfileId(null)}
             onOpenTvPair={() => setIsTvPairModalOpen(true)}
             refreshTrigger={devicesRefreshTick}
           />
@@ -536,8 +529,16 @@ export const App: React.FC = () => {
             onAccountsUpdated={setMalAccounts}
           />
         )}
+        {activeTab === 'settings' && (
+          <SettingsView
+            profiles={profiles}
+            activeProfileId={activeProfileId}
+            onSelectProfile={handleSelectProfile}
+          />
+        )}
         {activeTab === 'backup' && (
           <BackupView
+            profiles={profiles}
             onRestoreSuccess={() => {
               loadProfiles();
               loadMalAccounts();
@@ -546,7 +547,6 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Mobile Pair Quick Modal */}
       <MobilePairModal
         isOpen={isMobilePairModalOpen}
         onClose={() => setIsMobilePairModalOpen(false)}
@@ -558,7 +558,6 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* TV Pair Quick Modal */}
       <Modal
         isOpen={isTvPairModalOpen}
         onClose={() => setIsTvPairModalOpen(false)}
@@ -577,23 +576,6 @@ export const App: React.FC = () => {
         />
       </Modal>
 
-      {/* Backup Quick Modal */}
-      <Modal
-        isOpen={isBackupModalOpen}
-        onClose={() => setIsBackupModalOpen(false)}
-        title="BACKUP & RESTORE"
-        maxWidth="700px"
-      >
-        <BackupView onRestoreSuccess={loadProfiles} />
-      </Modal>
-
-      {/* Security & Master Password Modal */}
-      <SecurityModal
-        isOpen={isSecurityModalOpen}
-        onClose={() => setIsSecurityModalOpen(false)}
-      />
-
-      {/* Create Profile Quick Modal */}
       <Modal
         isOpen={isCreateProfileModalOpen}
         onClose={() => setIsCreateProfileModalOpen(false)}
@@ -606,12 +588,13 @@ export const App: React.FC = () => {
         >
           {createProfileError && (
             <div
+              role="alert"
               style={{
                 padding: '10px 12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid #EF4444',
+                backgroundColor: oledTheme.colors.errorSoft,
+                border: `1px solid ${oledTheme.colors.error}`,
                 borderRadius: oledTheme.radius.sm,
-                color: '#EF4444',
+                color: oledTheme.colors.error,
                 fontSize: '12px',
                 fontFamily: FONT_MONO,
               }}
@@ -621,20 +604,11 @@ export const App: React.FC = () => {
           )}
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '6px',
-                textTransform: 'uppercase',
-              }}
-            >
+            <label htmlFor="quick-create-profile-name" style={commonStyles.label}>
               NOME PROFILO
             </label>
             <input
+              id="quick-create-profile-name"
               type="text"
               value={newProfileName}
               onChange={(e) => setNewProfileName(e.target.value)}
@@ -642,55 +616,40 @@ export const App: React.FC = () => {
               required
               autoFocus
               maxLength={30}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                backgroundColor: '#050505',
-                border: `1px solid ${oledTheme.colors.border}`,
-                borderRadius: oledTheme.radius.sm,
-                color: '#FFFFFF',
-                fontFamily: FONT_MONO,
-                fontSize: '13px',
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
+              style={{ ...commonStyles.input, fontSize: '13px' }}
             />
           </div>
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '8px',
-                textTransform: 'uppercase',
-              }}
-            >
-              COLORE AVATAR
-            </label>
+            <span style={commonStyles.label}>COLORE AVATAR</span>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {AVATAR_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setNewProfileColor(c)}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    backgroundColor: c,
-                    border:
-                      newProfileColor === c ? '2px solid #FFFFFF' : '2px solid transparent',
-                    boxShadow:
-                      newProfileColor === c ? '0 0 8px rgba(255,255,255,0.4)' : 'none',
-                    cursor: 'pointer',
-                    transition: 'transform 0.1s ease',
-                  }}
-                />
-              ))}
+              {AVATAR_COLORS.map((c) => {
+                const isSelected = newProfileColor === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`SELEZIONA COLORE ${c}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setNewProfileColor(c)}
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      backgroundColor: c,
+                      border: isSelected ? `2px solid ${oledTheme.colors.text}` : '2px solid transparent',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {isSelected && (
+                      <CheckIcon size={16} color={getContrastTextColor(c)} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

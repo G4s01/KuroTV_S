@@ -51,8 +51,8 @@ export const RecoveryKeyBox: React.FC<RecoveryKeyBoxProps> = ({
   return (
     <div
       style={{
-        backgroundColor: '#070707',
-        border: '1px solid #10B981',
+        backgroundColor: oledTheme.colors.surfaceSubtle,
+        border: `1px solid ${oledTheme.colors.success}`,
         borderRadius: oledTheme.radius.sm,
         padding: '14px',
         display: 'flex',
@@ -68,10 +68,10 @@ export const RecoveryKeyBox: React.FC<RecoveryKeyBoxProps> = ({
           fontFamily: FONT_MONO,
           fontSize: '12px',
           fontWeight: 700,
-          color: '#10B981',
+          color: oledTheme.colors.success,
         }}
       >
-        <KeyIcon size={15} color="#F59E0B" aria-hidden="true" />
+        <KeyIcon size={15} color={oledTheme.colors.warning} aria-hidden="true" />
         <span>{title}</span>
       </div>
 
@@ -97,16 +97,15 @@ export const RecoveryKeyBox: React.FC<RecoveryKeyBoxProps> = ({
         style={{
           width: '100%',
           padding: '10px 12px',
-          backgroundColor: '#000000',
-          border: `1px solid ${oledTheme.colors.border}`,
+          backgroundColor: oledTheme.colors.inputBg,
+          border: `1px solid ${oledTheme.colors.borderStrong}`,
           borderRadius: oledTheme.radius.sm,
-          color: '#FFFFFF',
+          color: oledTheme.colors.text,
           fontFamily: FONT_MONO,
           fontSize: '13px',
           fontWeight: 700,
           letterSpacing: '0.08em',
           textAlign: 'center',
-          outline: 'none',
           boxSizing: 'border-box',
         }}
       />
@@ -120,9 +119,9 @@ export const RecoveryKeyBox: React.FC<RecoveryKeyBoxProps> = ({
           style={{ flex: 1 }}
           icon={
             copied ? (
-              <CheckIcon size={13} color="#10B981" aria-hidden="true" />
+              <CheckIcon size={13} color={oledTheme.colors.success} aria-hidden="true" />
             ) : (
-              <CopyIcon size={13} color="#3B82F6" aria-hidden="true" />
+              <CopyIcon size={13} color={oledTheme.colors.info} aria-hidden="true" />
             )
           }
         >
@@ -135,7 +134,7 @@ export const RecoveryKeyBox: React.FC<RecoveryKeyBoxProps> = ({
           size="sm"
           onClick={() => downloadRecoveryKeyTxt(recoveryKey)}
           style={{ flex: 1 }}
-          icon={<DownloadIcon size={13} color="#10B981" aria-hidden="true" />}
+          icon={<DownloadIcon size={13} color={oledTheme.colors.success} aria-hidden="true" />}
         >
           SCARICA .TXT
         </Button>

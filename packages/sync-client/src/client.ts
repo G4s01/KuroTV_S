@@ -31,6 +31,10 @@ import type {
   PurgeRevokedDevicesResponse,
   RevokeWebSessionsRequest,
   RevokeWebSessionsResponse,
+  AdminStatsResponse,
+  AdminMaintenanceResponse,
+  ClearTombstonesRequest,
+  ClearTombstonesResponse,
 } from "./types";
 
 /**
@@ -500,5 +504,48 @@ export class KuroSyncClient {
     }
 
     return (await res.json()) as BackupImportResponse;
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. Web Console Admin Diagnostics & Maintenance
+  // --------------------------------------------------------------------------
+  async getAdminStats(): Promise<AdminStatsResponse> {
+    const res = await fetch(this.getUrl("/api/admin/stats"), {
+      method: "GET",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Fetch admin stats");
+    }
+
+    return (await res.json()) as AdminStatsResponse;
+  }
+
+  async runAdminMaintenance(): Promise<AdminMaintenanceResponse> {
+    const res = await fetch(this.getUrl("/api/admin/maintenance"), {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Run admin maintenance");
+    }
+
+    return (await res.json()) as AdminMaintenanceResponse;
+  }
+
+  async clearTombstones(req: ClearTombstonesRequest): Promise<ClearTombstonesResponse> {
+    const res = await fetch(this.getUrl("/api/admin/tombstones"), {
+      method: "DELETE",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(req),
+    });
+
+    if (!res.ok) {
+      await this.handleErrorResponse(res, "Clear tombstones");
+    }
+
+    return (await res.json()) as ClearTombstonesResponse;
   }
 }

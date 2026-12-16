@@ -35,7 +35,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           style={{
             fontFamily: FONT_MONO,
             fontSize: '13px',
-            color: '#FFFFFF',
+            color: oledTheme.colors.text,
             margin: 0,
             lineHeight: 1.5,
             textTransform: 'uppercase',

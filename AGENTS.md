@@ -9,7 +9,7 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
 - **Runtime Backend**: Cloudflare Workers + [Hono](https://hono.dev/) (`src/worker/index.ts`, `src/worker/routes/*`, `src/worker/middleware/auth.ts`).
 - **Runtime Self-Hosted Docker**: Node.js 24 LTS + `@hono/node-server` + `node:sqlite` (`src/server/*`, `Dockerfile`, `compose.yaml`), che riusa integralmente `app` da `src/worker/index.ts` tramite adapter `D1Database`, runner migrazioni e static SPA fallback senza introdurre dipendenze `node:*` dentro `src/worker/*`.
 - **Database**: Cloudflare D1 (SQLite serverless) con migrazioni incrementali in `migrations/` e bootstrap idempotente `ensureSchema()` in `src/worker/schema.ts`.
-- **Web Console OLED**: React 19 + TypeScript + Vite (`src/client/*`), servita tramite Workers Static Assets (`ASSETS` binding, `run_worker_first: ["/api/*"]`, `not_found_handling: "single-page-application"`). Design OLED pitch-black (`#000000`, `#121212`, `#E50914`), tipografia monospace uppercase, routing URL persistente via History API (`src/client/router.ts`), callback OAuth `/mal-callback` (`src/client/malOAuth.ts`, `src/client/views/Dashboard/MalView.tsx`) e modali di conferma in-app (`ConfirmModal.tsx`).
+- **Web Console Dual-Theme (OLED Dark & High-Contrast Light)**: React 19 + TypeScript + Vite (`src/client/*`), servita tramite Workers Static Assets (`ASSETS` binding, `run_worker_first: ["/api/*"]`, `not_found_handling: "single-page-application"`). Doppio tema controllato via CSS custom properties `--ks-*` (`index.html`, `src/client/theme.ts`, `ThemeProvider`, `ThemeToggle.tsx`), tipografia monospace uppercase, routing URL persistente su 6 tab (`/library`, `/profiles`, `/devices`, `/mal`, `/settings`, `/backup`) e 5 sub-tab libreria via History API (`src/client/router.ts`), viste modulari (`src/client/views/Dashboard/{library,mal,settings}/*`), callback OAuth `/mal-callback` (`src/client/malOAuth.ts`, `src/client/views/Dashboard/MalView.tsx`) e modali di conferma in-app (`ConfirmModal.tsx`).
 - **Client SDK Condiviso**: `packages/sync-client` (`@kurosync/sync-client`) — puro TypeScript con zero dipendenze runtime, compatibile con Hermes, React Native MMKV, Android TV, Node.js e browser. **Vietato** importare moduli `node:*` in `packages/sync-client/src/*` o `src/worker/*`.
 
 ---
@@ -28,8 +28,8 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
    - **Prima del deploy**, verificare e applicare sempre le migrazioni su D1 locale (`npx wrangler d1 migrations apply DB --local`) e remoto (`npx wrangler d1 migrations apply DB --remote`). Il comando `npm run deploy` esegue prima `wrangler d1 migrations apply DB --remote` e poi `wrangler deploy`.
 
 3. **Compliance Cloudflare Free Tier (`db.batch <= 50`)**:
-   - Ogni `c.env.DB.batch(...)` in `sync.ts` e `backup.ts` deve rispettare il chunking `<= 50` statement per invocazione.
-   - Preservare i task di manutenzione automatica in `src/worker/maintenance.ts`: purge dei tombstones più vecchi di 90 giorni (`purgeOldTombstones`) e dei codici di pairing scaduti/consumati oltre le 24 ore (`purgeExpiredPairingCodes`).
+   - Ogni `c.env.DB.batch(...)` in `sync.ts`, `backup.ts` e `admin.ts` deve rispettare il chunking `<= 50` statement per invocazione.
+   - Preservare i task di manutenzione automatica in `src/worker/maintenance.ts`: purge dei tombstones più vecchi di 90 giorni (`purgeOldTombstones`) e dei codici di pairing scaduti/consumati oltre le 24 ore (`purgeExpiredPairingCodes`), nonché gli endpoint admin manuali/diagnostici in `src/worker/routes/admin.ts` (`GET /api/admin/stats`, `POST /api/admin/maintenance`, `DELETE /api/admin/tombstones`, riservati alle sessioni `device_type = 'web'`).
 
 4. **Sicurezza & Crittografia Web Crypto**:
    - Autenticazione Master via `SYNC_ADMIN_SECRET` (se configurato) oppure PBKDF2-SHA256 (100.000 iterazioni, salt random 16 byte in `instance_config`), con confronto timing-safe (`crypto.subtle.timingSafeEqual`).
@@ -43,7 +43,8 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
 
 1. **Isolamento Stretto per `profile_id` & Gestione Profili/Accessi**:
    - Tutte le tabelle dati utente (`favorites`, `continue_watching`, `watch_history`, `watch_progress`, `shared_settings`, `mal_auth`, `tombstones`) sono isolate per `profile_id` con `ON DELETE CASCADE` verso `profiles(id)` e rimozione esplicita nel batch atomico di `DELETE /api/profiles/:id` (`src/worker/routes/profiles.ts`).
-   - La creazione profili (`POST /api/profiles`) e la gestione degli accessi/dispositivi (`GET /api/devices` con filtri opzionali `profileId` e `deviceType`, metadati `profile_name`, `is_current` e `currentDeviceId`, `PUT/PATCH /api/devices/:id`, `DELETE /api/devices/:id`, `DELETE /api/devices/revoked`, `POST /api/devices/revoke-web`) sono esposte sia al pannello web sia alle app tramite `@kurosync/sync-client` (`createProfile`, `updateProfile`, `deleteProfile`, `listDevices`, `updateDevice`, `revokeDevice`, `deleteDevicePermanently`, `purgeRevokedDevices`, `revokeWebSessions`).
+   - La creazione profili (`POST /api/profiles`) e la gestione degli accessi/dispositivi (`GET /api/devices` con filtri opzionali `profileId` e `deviceType`, metadati `profile_name`, `is_current` e `currentDeviceId`, `PUT/PATCH /api/devices/:id` incluso rename e riassegnazione `profileId` per `mobile`/`tv`, `DELETE /api/devices/:id`, `DELETE /api/devices/revoked`, `POST /api/devices/revoke-web`) sono esposte sia al pannello web sia alle app tramite `@kurosync/sync-client` (`createProfile`, `updateProfile`, `deleteProfile`, `listDevices`, `updateDevice`, `revokeDevice`, `deleteDevicePermanently`, `purgeRevokedDevices`, `revokeWebSessions`). I profili non utilizzano PIN (`pin_hash` resta inutilizzato/null).
+   - Gli endpoint diagnostici/manutenzione `/api/admin/*` (`GET /api/admin/stats`, `POST /api/admin/maintenance`, `DELETE /api/admin/tombstones`) sono esposti su `@kurosync/sync-client` (`getAdminStats`, `runAdminMaintenance`, `clearTombstones`) ma protetti in `src/worker/routes/admin.ts` con blocco `403` per qualunque sessione diversa da `device_type = 'web'`.
    - L'override del profilo via `X-Profile-Id`, `?profileId=` o `body.profileId` sulle rotte dati è consentito esclusivamente alle sessioni `device_type = 'web'` e solo per ID profilo validi esistenti; per dispositivi `mobile`/`tv` fa fede unicamente il `profile_id` associato al token dispositivo. Non fidarsi mai di campi `profileId` annidati nei payload entità (es. `malAuth.profileId`).
    - Gli endpoint `/api/mal/*` (`src/worker/routes/mal.ts`) espongono la lista multi-profilo `GET /api/mal/accounts` solo a sessioni `device_type = 'web'` (filtrata al proprio profilo per `mobile`/`tv`) senza mai includere `access_token` o `refresh_token`, e respingono con `403` ogni operazione cross-profilo da client non-web.
 
@@ -73,10 +74,11 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
 
 ---
 
-## 4. Stile, CAPS LOCK & Icone della Web Console OLED
+## 4. Stile, Dual-Theme, CAPS LOCK & Icone della Web Console
 
-1. **Tema OLED & Contrasto**:
-   - Mantenere i token in `src/client/theme.ts` (`oledTheme`, `FONT_MONO`): sfondo pitch-black `#000000`, card `#0D0D0D`, superfici `#121212`, bordi `#262626` e accento `#E50914`.
+1. **Dual-Theme OLED Dark / Light Alto Contrasto**:
+   - Mantenere i token basati su CSS custom properties `--ks-*` in `index.html` e `src/client/theme.ts` (`themeVars` e alias retrocompatibile `oledTheme`, `FONT_MONO`): Dark OLED (`data-theme="dark"`, pitch-black `#000000`, card `#0D0D0D`, superfici `#121212`, bordi `#262626`, accento `#E50914`) e Chiaro Alto Contrasto (`data-theme="light"`, `#F4F4F5`, card `#FFFFFF`, superfici `#E4E4E7`, bordi `#A1A1AA`, testo `#09090B`, accento `#C80711`).
+   - Persistenza tema in `localStorage` (`'kurosync-theme'`), script inline anti-FOUC in `index.html`, switch tramite `ThemeProvider` / `ThemeToggle.tsx` e calcolo leggibilità badge avatar via `getContrastTextColor`.
    - Usare sempre `ConfirmModal.tsx` al posto di `window.confirm`/`alert` nativi.
 
 2. **Tutta la UI in CAPS LOCK (Regola Strettissima)**:
@@ -86,20 +88,21 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
    - **Eccezione `.raw-token` (solo valori tecnici case-sensitive)**: la classe `.raw-token` (definita in `index.html` insieme a `input[type="password"]`, `.code-preview` e `.raw-token::placeholder`) va riservata esclusivamente a stringhe tecniche che non devono subire alterazioni CSS in visualizzazione o inserimento: URL di redirect OAuth (`webRedirectUri`, `MAL_MOBILE_REDIRECT_URI`), `Homepage URL` (`webOrigin`), descrizione campione MAL (`MAL_SAMPLE_DESCRIPTION`), input/anteprima `Client ID` MAL e deep link QR (`DevicesView.tsx`). Non applicare `.raw-token` a username UI, nomi profilo, banner o istruzioni testuali.
 
 3. **Icone Colorate Semantiche & Logo MyAnimeList (`MalIcon`)**:
-   - Usare icone SVG da `src/client/components/Icons.tsx` con colori semantici coerenti su tab, intestazioni sezione, badge di stato, dropzone e pulsanti su sfondo scuro (`secondary` / `ghost`):
-     - `#E50914`: primario KuroTV, Android TV, `LIBRERIA`, `CONTINUE WATCHING` (`PlayIcon`), errori/elementi attivi.
-     - `#3B82F6`: `PROFILI` (`UserIcon`), `WATCH HISTORY` (`ClockIcon`), smartphone QR (`QrIcon`), link/modifica/copia (`LinkIcon`, `EditIcon`, `CopyIcon`, `ExternalLinkIcon`).
-     - `#10B981`: `DISPOSITIVI` (`TvIcon`), stati connessi/validi (`CheckIcon`), azioni di aggiornamento (`RefreshIcon`), export backup.
-     - `#F59E0B`: `BACKUP` (`DownloadIcon`, `UploadIcon`), chiavi (`KeyIcon`), guide (`HelpCircleIcon`), avvisi/token scaduti.
-     - `#EC4899`: `FAVORITES` (`HeartIcon`).
-     - `#EF4444`: logout (`LogOutIcon`), avvisi critici ed eliminazioni su pulsanti `ghost`.
+   - Usare icone SVG da `src/client/components/Icons.tsx` facendo riferimento ai token semantici di `themeVars.colors.*` / `oledTheme.colors.*` (così i colori si adattano automaticamente sia al tema OLED Dark sia al tema Chiaro ad Alto Contrasto):
+     - `primary` (`#E50914` dark / `#C80711` light): primario KuroTV, Android TV, `LIBRERIA`, `CONTINUE WATCHING` (`PlayIcon`), errori/elementi attivi.
+     - `info` (`#3B82F6` dark / `#1D4ED8` light): `PROFILI` (`UserIcon`), `WATCH HISTORY` (`ClockIcon`), smartphone QR (`QrIcon`), link/modifica/copia (`LinkIcon`, `EditIcon`, `CopyIcon`, `ExternalLinkIcon`).
+     - `success` (`#10B981` dark / `#047857` light): `DISPOSITIVI` (`TvIcon`), `PROGRESSI` (`CheckIcon`), stati connessi/validi, aggiornamenti, export backup.
+     - `warning` (`#F59E0B` dark / `#B45309` light): `IMPOSTAZIONI`, `BACKUP` (`DownloadIcon`, `UploadIcon`), `RICERCHE` (`SearchIcon`), chiavi (`KeyIcon`), guide (`HelpCircleIcon`), avvisi/token scaduti.
+     - `pink` (`#EC4899` dark / `#BE185D` light): `FAVORITES` (`HeartIcon`).
+     - `error` (`#EF4444` dark / `#B91C1C` light): logout (`LogOutIcon`), avvisi critici, sblocco tombstones ed eliminazioni su pulsanti `ghost`.
    - **Icona ufficiale MyAnimeList (`MalIcon`)**: usare `<MalIcon />` (cerchio `#2E51A2` con monogramma bianco `#FFFFFF`, allineato a `KuroTV_M`) nella tab `MYANIMELIST` (`App.tsx`), nell'header/guida/fallback avatar di `MalView.tsx` e nello strip stato MAL di `ProfilesView.tsx`.
    - **Contrasto pulsanti & Accessibilità**:
      - Sui pulsanti `Button` con `variant="danger"` (sfondo hover `#DC2626` con testo `#FFFFFF`) lasciare `color="currentColor"` sulle icone anziché forzare `#EF4444`; sui pulsanti `variant="primary"` rossi preferire icone chiare (`currentColor`) invece di `MalIcon` blu su rosso.
      - Aggiungere `aria-hidden="true"` a tutte le icone SVG decorative dentro pulsanti, tab e intestazioni già etichettati, mantenendo `aria-label` coerenti col testo visibile in CAPS LOCK e preservando gli indicatori `:focus-visible` (`index.html`).
 
 4. **Routing URL, Persistenza al Reload & Navigazione (`src/client/router.ts`)**:
-   - Le sezioni principali (`LIBRERIA` -> `/library` o `/`, `PROFILI` -> `/profiles`, `DISPOSITIVI` -> `/devices`, `MYANIMELIST` -> `/mal`, `BACKUP` -> `/backup`) e le sub-sezioni di libreria (`CONTINUE WATCHING` -> `/library`, `FAVORITES` -> `/library/favorites`, `WATCH HISTORY` -> `/library/history`) devono restare sincronizzate con `window.location.pathname` tramite `src/client/router.ts` (`parseAppRoute`, `getDashboardTabPath`, `getRouteTitle`) e History API (`pushState`/`replaceState`/`popstate`), mai isolate in uno `useState` effimero.
+   - Le sezioni principali (`LIBRERIA` -> `/library` o `/`, `PROFILI` -> `/profiles`, `DISPOSITIVI` -> `/devices`, `MYANIMELIST` -> `/mal`, `IMPOSTAZIONI` -> `/settings`, `BACKUP` -> `/backup`) e le sub-sezioni di libreria (`CONTINUE WATCHING` -> `/library`, `FAVORITES` -> `/library/favorites`, `WATCH HISTORY` -> `/library/history`, `PROGRESSI` -> `/library/progress`, `RICERCHE` -> `/library/searches`) devono restare sincronizzate con `window.location.pathname` tramite `src/client/router.ts` (`parseAppRoute`, `getDashboardTabPath`, `getRouteTitle`) e History API (`pushState`/`replaceState`/`popstate`), mai isolate in uno `useState` effimero.
+   - La sicurezza account (`SecurityPanel.tsx`) risiede nella tab `IMPOSTAZIONI` (`/settings`) insieme a player, sorgenti/DOM, retention, diagnostica/manutenzione D1 (`AdminMaintenanceCard.tsx`) e switch tema (`ThemeToggle`).
    - Usare veri link `<a href>` dentro `<nav>` con `aria-current="page"` e `isPlainLeftClick` (es. tab principali in `App.tsx`, sub-tab in `LibraryView.tsx` e logo in `Navbar.tsx`) per preservare hover preview, apertura in nuova scheda (`Ctrl`/`Cmd`/tasto centrale), history avanti/indietro e accessibilità, mantenendo `textDecoration: 'none'` e il titolo pagina in CAPS LOCK (`getRouteTitle`).
    - Limitare la normalizzazione automatica del pathname (`replaceState` in `App.tsx`) a `route.kind === 'dashboard'` così i parametri query di `/pair?code=...` e `/mal-callback?...` non vengano alterati prima dell'elaborazione.
    - Non aggiungere route Worker lato server fuori da `/api/*` che possano intercettare i path SPA (`/library`, `/profiles`, `/devices`, `/mal`, `/backup`, `/pair`, `/mal-callback`) e mantenere `"not_found_handling": "single-page-application"` in `wrangler.jsonc`.
@@ -108,7 +111,7 @@ Questo documento definisce le regole architetturali, i vincoli di dominio, gli s
 
 ## 5. Test, Verifica & Rilascio
 
-- La suite di test usa Vitest 4 + `@cloudflare/vitest-plugin` (`vitest.config.ts`) con progetti ordinati tramite `sequence.groupOrder` (`client-sdk`: `0`, `workers`: `1`, `maxWorkers: 2`, `testTimeout`/`hookTimeout: 30000`).
+- La suite di test usa Vitest 4 + `@cloudflare/vitest-plugin` (`vitest.config.ts`) con progetti ordinati tramite `sequence.groupOrder` (`client-sdk`: `0`, `server`: `0`, `client-ui`: `0` con `jsdom` + `@testing-library/react`, `workers`: `1`, `maxWorkers: 2`, `testTimeout`/`hookTimeout: 30000`).
 - Quando si wrappa `env.DB` (`D1Database`) in un `Proxy` nei test (es. `test/health.test.ts`), bindare sempre i metodi restituiti su `target` (`Reflect.get(target, prop, target)` + `.bind(target)`) per compatibilità con i campi privati di Miniflare/`workerd`.
 
 Prima di qualsiasi commit, rilascio o deploy, eseguire e verificare senza errori:

@@ -488,6 +488,60 @@ export interface RevokeWebSessionsResponse {
   revokedAt: number;
 }
 
+export interface AdminStatsResponse {
+  ok: boolean;
+  generatedAt: number;
+  counts: {
+    profiles: number;
+    devices: {
+      total: number;
+      active: number;
+      revoked: number;
+      mobile: number;
+      tv: number;
+      web: number;
+    };
+    favorites: number;
+    continueWatching: number;
+    watchHistory: number;
+    watchProgress: number;
+    sharedSettings: number;
+    malAuth: number;
+    tombstones: {
+      total: number;
+      expired: number;
+    };
+    pairingCodes: {
+      total: number;
+      pending: number;
+      expired: number;
+    };
+  };
+  retention: {
+    tombstoneDays: number;
+    pairingHours: number;
+  };
+}
+
+export interface AdminMaintenanceResponse {
+  ok: boolean;
+  purgedTombstones: number;
+  purgedPairingCodes: number;
+  ranAt: number;
+}
+
+export interface ClearTombstonesRequest {
+  profileId: string;
+  entityType?: string;
+  entityKey?: string;
+}
+
+export interface ClearTombstonesResponse {
+  ok: boolean;
+  profileId: string;
+  deletedCount: number;
+}
+
 // ============================================================================
 // Local Storage & Merge Engine State
 // ============================================================================

@@ -4,7 +4,7 @@
 
 # ⚡ KuroTV Sync Server (KuroTV_S)
 
-### _Backend self-hosted per la sincronizzazione multi-dispositivo (Cloudflare Workers + D1 o Docker + SQLite), con Console Web OLED._
+### _Backend self-hosted per la sincronizzazione multi-dispositivo (Cloudflare Workers + D1 o Docker + SQLite), con Console Web Dual-Theme (OLED Dark & Light ad Alto Contrasto)._
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/G4s01/KuroTV_S)
 
@@ -20,22 +20,24 @@
 
 ## 🌐 L'Ecosistema Kuro
 
+![Kuro Ecosystem](docs/assets/ecosystem.jpeg)
+
 | Progetto | Piattaforma | Focus | Repository |
 | :--- | :--- | :--- | :--- |
 | **📱 KuroTV_M** | Android Phone & Tablet | Player touch 120 FPS, download SAF, AniSkip | [**G4s01/KuroTV_M**](https://github.com/G4s01/KuroTV_M) |
 | **📺 KuroTV_T** | Android TV & Google TV | Interfaccia D-Pad leanback, ExoPlayer TV | [**G4s01/KuroTV_T**](https://github.com/G4s01/KuroTV_T) |
-| **⚡ KuroTV_S** | Cloudflare / Docker | Sync server, multi-profilo, pairing TV, Console OLED | [**G4s01/KuroTV_S**](https://github.com/G4s01/KuroTV_S) |
+| **⚡ KuroTV_S** | Cloudflare / Docker | Sync server, multi-profilo, pairing TV, Console Web Dual-Theme | [**G4s01/KuroTV_S**](https://github.com/G4s01/KuroTV_S) |
 | **🖥️ KuroTV_D** | Desktop | Client desktop multipiattaforma | _In arrivo_ |
 
 ---
 
 ## ✨ Funzionalità Principali
 
-- **Delta Sync & Multi-Profilo**: preferiti, *Continua a guardare*, cronologia, progressi, impostazioni e stato `IN PARI` isolati per profilo con risoluzione LWW e tombstones.
-- **Sync MyAnimeList (`malAuth`)**: sincronizza solo i token OAuth MAL per profilo, con collegamento PKCE diretto dalla tab **MYANIMELIST** (`<origin>/mal-callback`).
-- **Pairing TV & QR Connect**: codici a 6 caratteri per Android TV (`/pair`), QR monouso per smartphone e supporto opzionale a `SYNC_ADMIN_SECRET`.
-- **Console Web OLED & Backup**: gestione completa di libreria, profili, dispositivi, MAL e export/import snapshot JSON.
-- **Doppio Runtime**: deploy serverless gratuito su **Cloudflare Workers + D1** oppure container **Docker (`node:24-alpine` + `node:sqlite`)** con database su disco locale.
+- **Delta Sync & Multi-Profilo**: preferiti, *Continua a guardare*, cronologia, progressi episodi, ricerche e stato `IN PARI` isolati per profilo con risoluzione LWW, sblocco selettivo dei tombstones e pulizia massiva da libreria.
+- **Sync MyAnimeList (`malAuth` & `sharedSettings.malSettings`)**: sincronizza i token OAuth MAL e le preferenze di sincronizzazione (`autoSyncMode`, soglia episodi, audio) per profilo (mai liste o cache episodi locali), con collegamento PKCE diretto dalla tab **MYANIMELIST** (`<origin>/mal-callback`).
+- **Pairing TV, QR Connect & Gestione Accessi**: codici a 6 caratteri per Android TV (`/pair`), QR monouso per smartphone, riassegnazione profilo/etichetta dispositivo (`PUT /api/devices/:id`), revoca selettiva delle altre sessioni Web e supporto opzionale a `SYNC_ADMIN_SECRET`.
+- **Console Web Dual-Theme, Impostazioni & Backup**: tema scuro **OLED** pitch-black e tema **Chiaro** ad alto contrasto (`ThemeToggle`), gestione completa di libreria (`PROGRESSI`, `RICERCHE`, `TOMBSTONES`), profili (con breakdown dispositivi), dispositivi (gerarchia `PROFILO > PIATTAFORMA`), impostazioni condivise, diagnostica/manutenzione D1 (`/api/admin/*`) ed export/import snapshot JSON.
+- **Doppio Runtime**: deploy serverless gratuito su **Cloudflare Workers + D1** oppure container **Docker (`node:24-alpine` + `node:sqlite`)** con database su disco locale e supporto alla modalità sola lettura (`KUROSYNC_READ_ONLY`).
 
 ---
 
@@ -117,7 +119,7 @@ I riferimenti completi sono in [`compose.yaml`](./compose.yaml) e [`.env.example
 
 ## 🔐 Cambio & Reset Master Password
 
-- **Da Console Web (autenticato)**: clicca **SICUREZZA** nella topbar per cambiare la Master Password o rigenerare la **Recovery Key** (disconnette solo le altre sessioni Web; smartphone e TV restano collegati).
+- **Da Console Web (autenticato)**: apri la tab **IMPOSTAZIONI** nella barra di navigazione per cambiare la Master Password o rigenerare la **Recovery Key** (disconnette solo le altre sessioni Web; smartphone e TV restano collegati).
 - **Con Recovery Key (dal Login)**: clicca **PASSWORD DIMENTICATA?** e inserisci la Recovery Key generata durante il Setup Wizard.
 - **Senza Recovery Key (Emergenza)**:
   - **Docker**: `docker exec kurotv-s kurosync-reset --reset-password "NuovaPassword"` oppure `--reopen-setup` (o imposta `KUROSYNC_RESET_PASSWORD` in Compose/env).

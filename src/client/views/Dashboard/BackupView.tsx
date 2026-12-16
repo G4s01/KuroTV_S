@@ -1,16 +1,22 @@
-import React, { useState } from 'react';
-import { oledTheme, FONT_MONO } from '../../theme';
+import React, { useState, useEffect } from 'react';
+import { oledTheme, FONT_MONO, commonStyles } from '../../theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { DownloadIcon, UploadIcon, CheckIcon } from '../../components/Icons';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { api } from '../../api';
+import { api, type ProfileRecord } from '../../api';
 
 interface BackupViewProps {
+  profiles?: ProfileRecord[];
   onRestoreSuccess?: () => void;
 }
 
-export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
+export const BackupView: React.FC<BackupViewProps> = ({ profiles = [], onRestoreSuccess }) => {
+  const [exportScope, setExportScope] = useState<'all' | 'profile'>('all');
+  const [selectedExportProfileId, setSelectedExportProfileId] = useState<string>(
+    profiles[0]?.id || ''
+  );
+
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importPayload, setImportPayload] = useState<any | null>(null);
@@ -30,23 +36,36 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
     onConfirm: () => {},
   });
 
+  useEffect(() => {
+    if (!selectedExportProfileId && profiles.length > 0) {
+      setSelectedExportProfileId(profiles[0].id);
+    }
+  }, [profiles, selectedExportProfileId]);
+
   const handleExport = async () => {
     setExporting(true);
     setError(null);
     setSuccessMsg(null);
     try {
-      const data = await api.exportBackup();
+      const targetProfileId =
+        exportScope === 'profile' && selectedExportProfileId ? selectedExportProfileId : undefined;
+      const data = await api.exportBackup(targetProfileId);
       const jsonString = JSON.stringify(data, null, 2);
       const blob = new Blob([jsonString], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `kurosync-backup-${Date.now()}.json`;
+      const scopeSuffix = targetProfileId ? `profile-${targetProfileId}` : 'full';
+      a.download = `kurosync-backup-${scopeSuffix}-${Date.now()}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setSuccessMsg('ESPORTAZIONE BACKUP GENERATA E SCARICATA CON SUCCESSO.');
+      setSuccessMsg(
+        targetProfileId
+          ? 'ESPORTAZIONE PROFILO GENERATA E SCARICATA CON SUCCESSO.'
+          : 'ESPORTAZIONE COMPLETA ISTANZA GENERATA E SCARICATA CON SUCCESSO.'
+      );
     } catch (err: any) {
       setError(err?.message ? String(err.message).toUpperCase() : 'IMPOSSIBILE ESPORTARE IL BACKUP.');
     } finally {
@@ -88,8 +107,14 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
         setSuccessMsg(null);
         try {
           const res = await api.importBackup(importPayload);
+          const restoredCount =
+            typeof res.restoredCount === 'number' ? res.restoredCount : null;
           setSuccessMsg(
-            res.message ? String(res.message).toUpperCase() : 'BACKUP RIPRISTINATO SULLA ISTANZA.'
+            restoredCount !== null
+              ? `BACKUP RIPRISTINATO: ${restoredCount} OPERAZIONI APPLICATE SULL'ISTANZA.`
+              : res.message
+              ? String(res.message).toUpperCase()
+              : "BACKUP RIPRISTINATO SULL'ISTANZA."
           );
           setImportPayload(null);
           setFileName(null);
@@ -106,6 +131,19 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
     });
   };
 
+  const previewRows = importPayload
+    ? [
+        { label: 'PROFILI', count: importPayload.profiles?.length || 0 },
+        { label: 'CONTINUA A GUARDARE', count: importPayload.continueWatching?.length || 0 },
+        { label: 'PREFERITI', count: importPayload.favorites?.length || 0 },
+        { label: 'CRONOLOGIA VISIONE', count: importPayload.watchHistory?.length || 0 },
+        { label: 'PROGRESSI EPISODI', count: importPayload.watchProgress?.length || 0 },
+        { label: 'IMPOSTAZIONI CONDIVISE', count: importPayload.sharedSettings?.length || 0 },
+        { label: 'CREDENZIALI MYANIMELIST', count: importPayload.malAuth?.length || 0 },
+        { label: 'TOMBSTONES', count: importPayload.tombstones?.length || 0 },
+      ]
+    : [];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div
@@ -119,7 +157,7 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
             fontFamily: FONT_MONO,
             fontSize: '18px',
             fontWeight: 700,
-            color: '#FFFFFF',
+            color: oledTheme.colors.text,
             margin: '0 0 4px 0',
             textTransform: 'uppercase',
             display: 'flex',
@@ -127,7 +165,7 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
             gap: '10px',
           }}
         >
-          <DownloadIcon size={20} color="#F59E0B" aria-hidden="true" />
+          <DownloadIcon size={20} color={oledTheme.colors.warning} aria-hidden="true" />
           <span>BACKUP &amp; RIPRISTINO</span>
         </h2>
         <p
@@ -139,18 +177,19 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
             textTransform: 'uppercase',
           }}
         >
-          SNAPSHOT JSON COMPLETO DELL'ISTANZA
+          SNAPSHOT JSON COMPLETO O PER SINGOLO PROFILO
         </p>
       </div>
 
       {error && (
         <div
+          role="alert"
           style={{
             padding: '12px 14px',
-            backgroundColor: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid #EF4444',
+            backgroundColor: oledTheme.colors.errorSoft,
+            border: `1px solid ${oledTheme.colors.error}`,
             borderRadius: oledTheme.radius.sm,
-            color: '#EF4444',
+            color: oledTheme.colors.error,
             fontSize: '13px',
             fontFamily: FONT_MONO,
             textTransform: 'uppercase',
@@ -162,12 +201,13 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
 
       {successMsg && (
         <div
+          role="status"
           style={{
             padding: '12px 14px',
-            backgroundColor: 'rgba(16, 185, 129, 0.15)',
-            border: '1px solid #10B981',
+            backgroundColor: oledTheme.colors.successSoft,
+            border: `1px solid ${oledTheme.colors.success}`,
             borderRadius: oledTheme.radius.sm,
-            color: '#10B981',
+            color: oledTheme.colors.success,
             fontSize: '13px',
             fontFamily: FONT_MONO,
             display: 'flex',
@@ -176,8 +216,8 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
             textTransform: 'uppercase',
           }}
         >
-          <CheckIcon size={16} color="#10B981" />
-          {successMsg}
+          <CheckIcon size={16} color={oledTheme.colors.success} aria-hidden="true" />
+          <span>{successMsg}</span>
         </div>
       )}
 
@@ -189,157 +229,209 @@ export const BackupView: React.FC<BackupViewProps> = ({ onRestoreSuccess }) => {
         }}
       >
         {/* Export Card */}
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <h3
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: '15px',
-                fontWeight: 700,
-                color: '#FFFFFF',
-                margin: '0 0 6px 0',
-                textTransform: 'uppercase',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <DownloadIcon size={16} color="#10B981" aria-hidden="true" />
-              <span>ESPORTA BACKUP JSON</span>
-            </h3>
-            <p
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                color: oledTheme.colors.textMuted,
-                margin: 0,
-                textTransform: 'uppercase',
-              }}
-            >
-              SCARICA SNAPSHOT DI TUTTI I PROFILI E DELLA LIBRERIA
-            </p>
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: '16px', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <h3
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: '15px',
+                  fontWeight: 700,
+                  color: oledTheme.colors.text,
+                  margin: '0 0 6px 0',
+                  textTransform: 'uppercase',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <DownloadIcon size={16} color={oledTheme.colors.success} aria-hidden="true" />
+                <span>ESPORTA BACKUP JSON</span>
+              </h3>
+              <p
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: '11px',
+                  color: oledTheme.colors.textMuted,
+                  margin: 0,
+                  textTransform: 'uppercase',
+                }}
+              >
+                INCLUDE PROFILI, LIBRERIA, PROGRESSI, IMPOSTAZIONI, MAL E TOMBSTONES
+              </p>
+            </div>
+
+            <div>
+              <span style={commonStyles.label}>AMBITO ESPORTAZIONE</span>
+              <div role="group" aria-label="AMBITO ESPORTAZIONE" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={exportScope === 'all' ? 'primary' : 'secondary'}
+                  aria-pressed={exportScope === 'all'}
+                  onClick={() => setExportScope('all')}
+                >
+                  INTERA ISTANZA
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={exportScope === 'profile' ? 'primary' : 'secondary'}
+                  aria-pressed={exportScope === 'profile'}
+                  disabled={profiles.length === 0}
+                  onClick={() => setExportScope('profile')}
+                >
+                  SINGOLO PROFILO
+                </Button>
+              </div>
+            </div>
+
+            {exportScope === 'profile' && profiles.length > 0 && (
+              <div>
+                <label htmlFor="backup-export-profile" style={commonStyles.label}>
+                  SELEZIONA PROFILO DA ESPORTARE
+                </label>
+                <select
+                  id="backup-export-profile"
+                  value={selectedExportProfileId}
+                  onChange={(e) => setSelectedExportProfileId(e.target.value)}
+                  style={{ ...commonStyles.input, fontSize: '13px', cursor: 'pointer' }}
+                >
+                  {profiles.map((p) => (
+                    <option
+                      key={p.id}
+                      value={p.id}
+                      style={{ backgroundColor: oledTheme.colors.card, color: oledTheme.colors.text }}
+                    >
+                      {p.name.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <Button
             variant="primary"
             onClick={handleExport}
             loading={exporting}
-            icon={<DownloadIcon size={16} />}
+            icon={<DownloadIcon size={16} color="currentColor" aria-hidden="true" />}
           >
             SCARICA BACKUP (.JSON)
           </Button>
         </Card>
 
         {/* Restore Card */}
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <h3
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: '15px',
-                fontWeight: 700,
-                color: '#FFFFFF',
-                margin: '0 0 6px 0',
-                textTransform: 'uppercase',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <UploadIcon size={16} color="#F59E0B" aria-hidden="true" />
-              <span>RIPRISTINA BACKUP JSON</span>
-            </h3>
-            <p
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                color: oledTheme.colors.textMuted,
-                margin: 0,
-                textTransform: 'uppercase',
-              }}
-            >
-              CARICA SNAPSHOT PER SINCRONIZZARE I RECORD SU D1
-            </p>
-          </div>
-
-          <label
-            style={{
-              display: 'block',
-              border: `2px dashed ${fileName ? oledTheme.colors.primary : oledTheme.colors.border}`,
-              borderRadius: oledTheme.radius.md,
-              padding: '24px 16px',
-              textAlign: 'center',
-              cursor: 'pointer',
-              backgroundColor: '#050505',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <input
-              type="file"
-              accept=".json"
-              onChange={handleFileChange}
-              style={{ display: 'none' }}
-            />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-              <UploadIcon size={24} color={fileName ? '#10B981' : '#F59E0B'} aria-hidden="true" />
-              <span
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: '16px', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <h3
                 style={{
                   fontFamily: FONT_MONO,
-                  fontSize: '12px',
+                  fontSize: '15px',
                   fontWeight: 700,
-                  color: fileName ? '#FFFFFF' : oledTheme.colors.textSecondary,
+                  color: oledTheme.colors.text,
+                  margin: '0 0 6px 0',
+                  textTransform: 'uppercase',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <UploadIcon size={16} color={oledTheme.colors.warning} aria-hidden="true" />
+                <span>RIPRISTINA BACKUP JSON</span>
+              </h3>
+              <p
+                style={{
+                  fontFamily: FONT_MONO,
+                  fontSize: '11px',
+                  color: oledTheme.colors.textMuted,
+                  margin: 0,
                   textTransform: 'uppercase',
                 }}
               >
-                {fileName || 'CLICCA O TRASCINA IL FILE JSON QUI'}
-              </span>
+                CARICA SNAPSHOT PER SINCRONIZZARE I RECORD SUL DATABASE
+              </p>
             </div>
-          </label>
 
-          {/* Import Preview */}
-          {importPayload && (
-            <div
+            <label
               style={{
-                backgroundColor: '#121212',
-                border: `1px solid ${oledTheme.colors.border}`,
-                borderRadius: oledTheme.radius.sm,
-                padding: '12px 14px',
-                fontSize: '11px',
-                fontFamily: FONT_MONO,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                textTransform: 'uppercase',
+                display: 'block',
+                border: `2px dashed ${fileName ? oledTheme.colors.primary : oledTheme.colors.borderStrong}`,
+                borderRadius: oledTheme.radius.md,
+                padding: '24px 16px',
+                textAlign: 'center',
+                cursor: 'pointer',
+                backgroundColor: oledTheme.colors.surfaceSubtle,
+                transition: 'border-color 0.15s ease',
               }}
             >
-              <span style={{ color: oledTheme.colors.textMuted, fontWeight: 700 }}>
-                RIEPILOGO DATI:
-              </span>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: oledTheme.colors.textSecondary }}>PROFILI:</span>
-                <span style={{ color: '#FFFFFF' }}>{importPayload.profiles?.length || 0}</span>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleFileChange}
+                style={{ display: 'none' }}
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <UploadIcon
+                  size={24}
+                  color={fileName ? oledTheme.colors.success : oledTheme.colors.warning}
+                  aria-hidden="true"
+                />
+                <span
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    color: fileName ? oledTheme.colors.text : oledTheme.colors.textSecondary,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {fileName || 'CLICCA O TRASCINA IL FILE JSON QUI'}
+                </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: oledTheme.colors.textSecondary }}>CONTINUA A GUARDARE:</span>
-                <span style={{ color: '#FFFFFF' }}>{importPayload.continueWatching?.length || 0}</span>
+            </label>
+
+            {importPayload && (
+              <div
+                style={{
+                  backgroundColor: oledTheme.colors.surfaceSubtle,
+                  border: `1px solid ${oledTheme.colors.border}`,
+                  borderRadius: oledTheme.radius.sm,
+                  padding: '12px 14px',
+                  fontSize: '11px',
+                  fontFamily: FONT_MONO,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  textTransform: 'uppercase',
+                }}
+              >
+                <span style={{ color: oledTheme.colors.textMuted, fontWeight: 700 }}>
+                  RIEPILOGO DATI:
+                </span>
+                {previewRows.map((row) => (
+                  <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: oledTheme.colors.textSecondary }}>{row.label}:</span>
+                    <span style={{ color: oledTheme.colors.text, fontWeight: 700 }}>{row.count}</span>
+                  </div>
+                ))}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: oledTheme.colors.textSecondary }}>PREFERITI:</span>
-                <span style={{ color: '#FFFFFF' }}>{importPayload.favorites?.length || 0}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: oledTheme.colors.textSecondary }}>CRONOLOGIA:</span>
-                <span style={{ color: '#FFFFFF' }}>{importPayload.watchHistory?.length || 0}</span>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
           <Button
             variant="secondary"
             disabled={!importPayload}
             loading={importing}
             onClick={handleImport}
-            icon={<UploadIcon size={16} color={importPayload ? '#F59E0B' : 'currentColor'} aria-hidden="true" />}
+            icon={
+              <UploadIcon
+                size={16}
+                color={importPayload ? oledTheme.colors.warning : 'currentColor'}
+                aria-hidden="true"
+              />
+            }
           >
             RIPRISTINA SU ISTANZA
           </Button>

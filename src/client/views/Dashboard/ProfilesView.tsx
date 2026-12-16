@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { oledTheme, FONT_MONO } from '../../theme';
+import React, { useState, useEffect, useMemo } from 'react';
+import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor } from '../../theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
@@ -12,8 +12,9 @@ import {
   EditIcon,
   LinkIcon,
   MalIcon,
+  TvIcon,
 } from '../../components/Icons';
-import { api, type MalAccountSummary, type ProfileRecord } from '../../api';
+import { api, type DeviceRecord, type MalAccountSummary, type ProfileRecord } from '../../api';
 
 const AVATAR_COLORS = [
   '#E50914',
@@ -33,6 +34,7 @@ interface ProfilesViewProps {
   onRefreshProfiles: () => Promise<void>;
   onSelectProfile: (id: string) => void;
   onManageMal?: (profileId: string) => void;
+  onViewDevices?: (profileId: string) => void;
 }
 
 export const ProfilesView: React.FC<ProfilesViewProps> = ({
@@ -42,20 +44,60 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   onRefreshProfiles,
   onSelectProfile,
   onManageMal,
+  onViewDevices,
 }) => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileColor, setNewProfileColor] = useState('#E50914');
   const [creating, setCreating] = useState(false);
 
-  // Edit / Rename Profile state
   const [editingProfile, setEditingProfile] = useState<ProfileRecord | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('#E50914');
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [devices, setDevices] = useState<DeviceRecord[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .listDevices()
+      .then((res) => {
+        if (mounted) setDevices(res.devices || []);
+      })
+      .catch(() => {
+        // Optional breakdown; do not block profile view if offline
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [profiles]);
+
+  const deviceStatsByProfile = useMemo(() => {
+    const map = new Map<
+      string,
+      { active: number; mobile: number; tv: number; web: number; revoked: number }
+    >();
+    for (const d of devices) {
+      let bucket = map.get(d.profile_id);
+      if (!bucket) {
+        bucket = { active: 0, mobile: 0, tv: 0, web: 0, revoked: 0 };
+        map.set(d.profile_id, bucket);
+      }
+      if (d.revoked_at) {
+        bucket.revoked += 1;
+      } else {
+        bucket.active += 1;
+        if (d.device_type === 'mobile') bucket.mobile += 1;
+        else if (d.device_type === 'tv') bucket.tv += 1;
+        else bucket.web += 1;
+      }
+    }
+    return map;
+  }, [devices]);
 
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
@@ -77,7 +119,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     if (!newProfileName.trim()) return;
 
     setCreating(true);
-    setError(null);
+    setModalError(null);
+    setPageError(null);
     try {
       const res = await api.createProfile(newProfileName.trim(), newProfileColor);
       await onRefreshProfiles();
@@ -87,7 +130,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         onSelectProfile(res.profile.id);
       }
     } catch (err: any) {
-      setError(
+      setModalError(
         err?.message ? String(err.message).toUpperCase() : 'IMPOSSIBILE CREARE IL PROFILO.'
       );
     } finally {
@@ -99,7 +142,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     setEditingProfile(p);
     setEditName(p.name);
     setEditColor(p.avatarColor || p.avatar_color || '#E50914');
-    setError(null);
+    setModalError(null);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -107,7 +150,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     if (!editingProfile || !editName.trim()) return;
 
     setSavingEdit(true);
-    setError(null);
+    setModalError(null);
+    setPageError(null);
     try {
       await api.updateProfile(editingProfile.id, {
         name: editName.trim(),
@@ -116,7 +160,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
       await onRefreshProfiles();
       setEditingProfile(null);
     } catch (err: any) {
-      setError(
+      setModalError(
         err?.message ? String(err.message).toUpperCase() : 'IMPOSSIBILE AGGIORNARE IL PROFILO.'
       );
     } finally {
@@ -126,10 +170,11 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
 
   const handleDeleteProfile = (id: string, name: string) => {
     if (profiles.length <= 1) {
-      setError("IMPOSSIBILE ELIMINARE L'UNICO PROFILO PRESENTE SU QUESTA ISTANZA.");
+      setPageError("IMPOSSIBILE ELIMINARE L'UNICO PROFILO PRESENTE SU QUESTA ISTANZA.");
       return;
     }
 
+    setPageError(null);
     setConfirmModal({
       isOpen: true,
       title: 'ELIMINA PROFILO',
@@ -149,7 +194,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             }
           }
         } catch (err: any) {
-          setError(
+          setPageError(
             `ERRORE DURANTE L'ELIMINAZIONE: ${(err?.message || 'ERRORE SCONOSCIUTO').toUpperCase()}`
           );
         } finally {
@@ -179,7 +224,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               fontFamily: FONT_MONO,
               fontSize: '18px',
               fontWeight: 700,
-              color: '#FFFFFF',
+              color: oledTheme.colors.text,
               margin: '0 0 4px 0',
               textTransform: 'uppercase',
               display: 'flex',
@@ -187,7 +232,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               gap: '10px',
             }}
           >
-            <UserIcon size={20} color="#3B82F6" aria-hidden="true" />
+            <UserIcon size={20} color={oledTheme.colors.info} aria-hidden="true" />
             <span>PROFILI ({profiles.length})</span>
           </h2>
           <p
@@ -206,12 +251,52 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         <Button
           variant="primary"
           size="sm"
-          onClick={() => setIsCreateModalOpen(true)}
-          icon={<PlusIcon size={14} />}
+          onClick={() => {
+            setModalError(null);
+            setPageError(null);
+            setIsCreateModalOpen(true);
+          }}
+          icon={<PlusIcon size={14} color="currentColor" aria-hidden="true" />}
         >
           NUOVO PROFILO
         </Button>
       </div>
+
+      {pageError && (
+        <div
+          role="alert"
+          style={{
+            padding: '12px 14px',
+            backgroundColor: oledTheme.colors.errorSoft,
+            border: `1px solid ${oledTheme.colors.error}`,
+            borderRadius: oledTheme.radius.sm,
+            color: oledTheme.colors.error,
+            fontSize: '12px',
+            fontFamily: FONT_MONO,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+          }}
+        >
+          <span>{pageError}</span>
+          <button
+            type="button"
+            onClick={() => setPageError(null)}
+            aria-label="CHIUDI AVVISO"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'inherit',
+              fontSize: '16px',
+              cursor: 'pointer',
+              padding: '0 4px',
+            }}
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       <div
         style={{
@@ -223,6 +308,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         {profiles.map((p) => {
           const isActive = p.id === activeProfileId;
           const color = p.avatarColor || p.avatar_color || '#E50914';
+          const avatarInk = getContrastTextColor(color);
           const malAcc = malAccounts.find((a) => a.profileId === p.id);
 
           return (
@@ -238,6 +324,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <div
+                  aria-hidden="true"
                   style={{
                     width: '44px',
                     height: '44px',
@@ -246,11 +333,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#FFFFFF',
+                    color: avatarInk,
                     fontWeight: 700,
                     fontSize: '18px',
                     fontFamily: FONT_MONO,
-                    boxShadow: isActive ? `0 0 12px ${color}66` : 'none',
                   }}
                 >
                   {p.name.charAt(0).toUpperCase()}
@@ -264,7 +350,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         fontSize: '16px',
                         fontFamily: FONT_MONO,
                         fontWeight: 700,
-                        color: '#FFFFFF',
+                        color: oledTheme.colors.text,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -276,9 +362,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       <span
                         style={{
                           fontSize: '10px',
-                          color: '#10B981',
-                          backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                          border: '1px solid #10B981',
+                          color: oledTheme.colors.success,
+                          backgroundColor: oledTheme.colors.successSoft,
+                          border: `1px solid ${oledTheme.colors.success}`,
                           padding: '1px 6px',
                           borderRadius: '4px',
                           fontFamily: FONT_MONO,
@@ -310,7 +396,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     justifyContent: 'space-between',
                     gap: '8px',
                     padding: '8px 10px',
-                    backgroundColor: '#121212',
+                    backgroundColor: oledTheme.colors.surfaceSubtle,
                     border: `1px solid ${oledTheme.colors.border}`,
                     borderRadius: oledTheme.radius.sm,
                     fontFamily: FONT_MONO,
@@ -320,6 +406,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
                     <MalIcon size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
                     <span
+                      aria-hidden="true"
                       style={{
                         width: '7px',
                         height: '7px',
@@ -327,14 +414,14 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         flexShrink: 0,
                         backgroundColor: malAcc?.connected
                           ? malAcc.isExpired
-                            ? '#F59E0B'
-                            : '#10B981'
+                            ? oledTheme.colors.warning
+                            : oledTheme.colors.success
                           : oledTheme.colors.textMuted,
                       }}
                     />
                     <span
                       style={{
-                        color: malAcc?.connected ? '#FFFFFF' : oledTheme.colors.textMuted,
+                        color: malAcc?.connected ? oledTheme.colors.text : oledTheme.colors.textMuted,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -354,7 +441,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     icon={
                       <LinkIcon
                         size={11}
-                        color={malAcc?.connected ? '#3B82F6' : oledTheme.colors.primary}
+                        color={malAcc?.connected ? oledTheme.colors.info : oledTheme.colors.primary}
                         aria-hidden="true"
                       />
                     }
@@ -362,14 +449,87 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     style={{
                       padding: '3px 8px',
                       fontSize: '10px',
-                      color: malAcc?.connected ? '#FFFFFF' : oledTheme.colors.primary,
-                      borderColor: oledTheme.colors.border,
+                      color: malAcc?.connected ? oledTheme.colors.text : oledTheme.colors.primary,
+                      borderColor: oledTheme.colors.borderStrong,
                     }}
                   >
                     {malAcc?.connected ? 'GESTISCI MAL' : 'ASSOCIA MAL'}
                   </Button>
                 </div>
               )}
+
+              {/* Per-Profile Devices Summary Strip */}
+              {(() => {
+                const stats = deviceStatsByProfile.get(p.id) || {
+                  active: 0,
+                  mobile: 0,
+                  tv: 0,
+                  web: 0,
+                  revoked: 0,
+                };
+                const parts: string[] = [];
+                if (stats.mobile > 0) parts.push(`${stats.mobile} MOBILE`);
+                if (stats.tv > 0) parts.push(`${stats.tv} TV`);
+                if (stats.web > 0) parts.push(`${stats.web} WEB`);
+                const summaryText =
+                  stats.active > 0
+                    ? `${stats.active} ATTIVI (${parts.join(' · ')})`
+                    : stats.revoked > 0
+                    ? `0 ATTIVI · ${stats.revoked} SCONNESSI`
+                    : 'NESSUN DISPOSITIVO';
+
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      backgroundColor: oledTheme.colors.surfaceSubtle,
+                      border: `1px solid ${oledTheme.colors.border}`,
+                      borderRadius: oledTheme.radius.sm,
+                      fontFamily: FONT_MONO,
+                      fontSize: '11px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                      <TvIcon
+                        size={15}
+                        color={stats.active > 0 ? oledTheme.colors.success : oledTheme.colors.textMuted}
+                        aria-hidden="true"
+                      />
+                      <span
+                        style={{
+                          color: stats.active > 0 ? oledTheme.colors.text : oledTheme.colors.textMuted,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {summaryText}
+                      </span>
+                    </div>
+
+                    {onViewDevices && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onViewDevices(p.id)}
+                        aria-label={`GESTISCI DISPOSITIVI PER ${p.name.toUpperCase()}`}
+                        style={{
+                          padding: '3px 8px',
+                          fontSize: '10px',
+                          borderColor: oledTheme.colors.borderStrong,
+                        }}
+                      >
+                        DISPOSITIVI ({stats.active})
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div
                 style={{
@@ -406,7 +566,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => handleOpenEdit(p)}
-                    icon={<EditIcon size={12} color="#3B82F6" aria-hidden="true" />}
+                    icon={<EditIcon size={12} color={oledTheme.colors.info} aria-hidden="true" />}
                     title="MODIFICA PROFILO"
                   >
                     MODIFICA
@@ -418,8 +578,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       size="sm"
                       loading={deletingId === p.id}
                       onClick={() => handleDeleteProfile(p.id, p.name)}
-                      icon={<TrashIcon size={14} color="#EF4444" />}
+                      icon={<TrashIcon size={14} color={oledTheme.colors.error} aria-hidden="true" />}
                       title="ELIMINA PROFILO"
+                      aria-label={`ELIMINA PROFILO ${p.name.toUpperCase()}`}
                     />
                   )}
                 </div>
@@ -436,95 +597,70 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         title="CREA NUOVO PROFILO"
       >
         <form onSubmit={handleCreateProfile} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {error && (
+          {modalError && (
             <div
+              role="alert"
               style={{
                 padding: '10px 12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid #EF4444',
+                backgroundColor: oledTheme.colors.errorSoft,
+                border: `1px solid ${oledTheme.colors.error}`,
                 borderRadius: oledTheme.radius.sm,
-                color: '#EF4444',
+                color: oledTheme.colors.error,
                 fontSize: '12px',
                 fontFamily: FONT_MONO,
                 textTransform: 'uppercase',
               }}
             >
-              {error}
+              {modalError}
             </div>
           )}
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '8px',
-              }}
-            >
+            <label htmlFor="create-profile-name" style={commonStyles.label}>
               NOME PROFILO
             </label>
             <input
+              id="create-profile-name"
               type="text"
               value={newProfileName}
               onChange={(e) => setNewProfileName(e.target.value)}
               placeholder="ES. SALOTTO TV, MARCO"
               required
               autoFocus
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                backgroundColor: '#050505',
-                border: `1px solid ${oledTheme.colors.border}`,
-                borderRadius: oledTheme.radius.sm,
-                color: '#FFFFFF',
-                fontFamily: FONT_MONO,
-                fontSize: '13px',
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
+              style={{ ...commonStyles.input, fontSize: '13px' }}
             />
           </div>
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '8px',
-              }}
-            >
-              COLORE AVATAR
-            </label>
+            <span style={commonStyles.label}>COLORE AVATAR</span>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {AVATAR_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setNewProfileColor(c)}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    backgroundColor: c,
-                    border: newProfileColor === c ? '2px solid #FFFFFF' : '2px solid transparent',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    outline: 'none',
-                  }}
-                >
-                  {newProfileColor === c && <CheckIcon size={16} color="#FFFFFF" />}
-                </button>
-              ))}
+              {AVATAR_COLORS.map((c) => {
+                const isSelected = newProfileColor === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`SELEZIONA COLORE ${c}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setNewProfileColor(c)}
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      backgroundColor: c,
+                      border: isSelected ? `2px solid ${oledTheme.colors.text}` : '2px solid transparent',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {isSelected && (
+                      <CheckIcon size={16} color={getContrastTextColor(c)} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -556,95 +692,70 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         title="MODIFICA PROFILO"
       >
         <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {error && (
+          {modalError && (
             <div
+              role="alert"
               style={{
                 padding: '10px 12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid #EF4444',
+                backgroundColor: oledTheme.colors.errorSoft,
+                border: `1px solid ${oledTheme.colors.error}`,
                 borderRadius: oledTheme.radius.sm,
-                color: '#EF4444',
+                color: oledTheme.colors.error,
                 fontSize: '12px',
                 fontFamily: FONT_MONO,
                 textTransform: 'uppercase',
               }}
             >
-              {error}
+              {modalError}
             </div>
           )}
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '8px',
-              }}
-            >
+            <label htmlFor="edit-profile-name" style={commonStyles.label}>
               NOME PROFILO
             </label>
             <input
+              id="edit-profile-name"
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="NOME DEL PROFILO"
               required
               autoFocus
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                backgroundColor: '#050505',
-                border: `1px solid ${oledTheme.colors.border}`,
-                borderRadius: oledTheme.radius.sm,
-                color: '#FFFFFF',
-                fontFamily: FONT_MONO,
-                fontSize: '13px',
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
+              style={{ ...commonStyles.input, fontSize: '13px' }}
             />
           </div>
 
           <div>
-            <label
-              style={{
-                display: 'block',
-                fontFamily: FONT_MONO,
-                fontSize: '11px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: oledTheme.colors.textSecondary,
-                marginBottom: '8px',
-              }}
-            >
-              COLORE AVATAR
-            </label>
+            <span style={commonStyles.label}>COLORE AVATAR</span>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {AVATAR_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setEditColor(c)}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    backgroundColor: c,
-                    border: editColor === c ? '2px solid #FFFFFF' : '2px solid transparent',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    outline: 'none',
-                  }}
-                >
-                  {editColor === c && <CheckIcon size={16} color="#FFFFFF" />}
-                </button>
-              ))}
+              {AVATAR_COLORS.map((c) => {
+                const isSelected = editColor === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`SELEZIONA COLORE ${c}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setEditColor(c)}
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      backgroundColor: c,
+                      border: isSelected ? `2px solid ${oledTheme.colors.text}` : '2px solid transparent',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {isSelected && (
+                      <CheckIcon size={16} color={getContrastTextColor(c)} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -669,7 +780,6 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         </form>
       </Modal>
 
-      {/* Integrated In-UI Confirmation Modal */}
       <ConfirmModal
         isOpen={confirmModal.isOpen}
         onClose={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
@@ -678,6 +788,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         message={confirmModal.message}
         submessage={confirmModal.submessage}
         confirmLabel={confirmModal.confirmLabel}
+        loading={!!deletingId}
       />
     </div>
   );

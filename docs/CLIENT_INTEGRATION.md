@@ -55,13 +55,13 @@ KuroTV stores data collections under dedicated keys defined in `StorageKeys` (`a
 | `StorageKeys.WATCH_PROGRESS_PREFIX` (`user.progress.<animeId>.<epNum>`) | `WatchProgressItem`               | `deltas.watchProgress`    | `animeId` + `episodeNumber`                                                            |
 | `StorageKeys.SEARCH_HISTORY` (`user.searchHistory`)                     | `SearchHistoryItem[]`             | `deltas.searchHistory`    | `query`                                                                                |
 | `StorageKeys.APP_SETTINGS` / `ANISKIP_SETTINGS`                         | `AppSettings` / `AniSkipSettings` | `deltas.sharedSettings`   | `key` (`aniSkipSettings`, `autoplayNext`, `playerTapDelayMs`, etc.)                    |
-| Profile-scoped MAL auth credentials                                     | `MalAuthSyncRecord \| null`       | `deltas.malAuth`          | `profile_id` (auth state only; never lists, episode cache, MAL settings, or highwater) |
+| Profile-scoped MAL auth credentials                                     | `MalAuthSyncRecord \| null`       | `deltas.malAuth`          | `profile_id` (auth state only; MAL preferences sync under `sharedSettings.malSettings`; never lists, episode cache, ID map, or highwater) |
 
 ### Shared Settings Keys (`deltas.sharedSettings`)
 
 Each key inside `sharedSettings` is stored per-profile in `shared_settings (profile_id, key, value_json, updated_at, server_updated_at)` as serialized JSON (`JSON.stringify(value)` on push, `JSON.parse(value_json)` on pull):
 
-- **Synced keys**: `aniSkipSettings` (`AniSkipSettings`), `endingThresholdSeconds`, `preferredQuality`, `autoplayNext`, `defaultServer`, `tld`, `customDomain`, `historyRetentionDays`, `searchHistoryRetentionDays`, and `playerTapDelayMs` (`0 | 100 | 150 | 200 | 250`, default `200`, representing the OSD opening delay in milliseconds on lateral player double-tap skip zones in `KuroTV_M`; `0` means `OFF` / immediate OSD and must always be preserved cleanly despite being falsy in JS).
+- **Synced keys**: `aniSkipSettings` (`AniSkipSettings`), `endingThresholdSeconds`, `preferredQuality`, `autoplayNext`, `defaultServer`, `tld`, `customDomain`, `historyRetentionDays`, `searchHistoryRetentionDays`, `playerTapDelayMs` (`0 | 100 | 150 | 200 | 250`, default `200`, representing the OSD opening delay in milliseconds on lateral player double-tap skip zones in `KuroTV_M`; `0` means `OFF` / immediate OSD and must always be preserved cleanly despite being falsy in JS), and `malSettings` (`MalSyncSettings`: `autoSyncMode`, `autoSyncOnComplete`, `watchingThresholdEnabled`, `watchingThresholdEpisodes`, `audioPreference`).
 - **Device-local only (never synced)**: `player.brightness` and `navBarMode` stay strictly local in client MMKV because hardware display brightness and system navbar preferences vary per physical device.
 
 ### Tombstone Mapping
@@ -356,7 +356,8 @@ When logging out from the KuroTV Mobile app, Android TV, or Web Console, the ses
    In the **Dispositivi** tab of the Web Console:
    - Disconnected devices are displayed as `DISCONNESSO` with their revocation timestamp.
    - Users can permanently delete individual disconnected devices with `DELETE /api/devices/:id`.
-   - Users can click **RIMUOVI DISCONNESSI** (`DELETE /api/devices/revoked`) to bulk-purge all historical disconnected sessions in a single operation.
+   - Users can click **PULISCI DISCONNESSI** (`DELETE /api/devices/revoked`) to bulk-purge all historical disconnected sessions matching the current filter in a single operation.
+   - Users can click **DISCONNETTI ALTRE SESSIONI WEB** (`POST /api/devices/revoke-web`) to invalidate other Web Console sessions without logging out mobile or TV devices.
 
 ---
 
@@ -421,13 +422,13 @@ await syncClient.exchangeToken({
 });
 ```
 
-### 2. Renaming Devices from Web Console (`PUT /api/devices/:id`)
+### 2. Renaming & Reassigning Devices from Web Console (`PUT /api/devices/:id`)
 
-Administrators can rename any device directly from the OLED Web Console under **Dispositivi**:
+Administrators can rename devices or reassign mobile/TV devices to another profile directly from the Web Console under **Dispositivi**:
 
 - Click **MODIFICA** on any device card.
-- Enter the custom label (e.g. "SAMSUNG S24 DI MARCO", "TV CAMERA LETTO").
-- The change is saved instantly via `PUT /api/devices/:id` (`{ name: string }`).
+- Update the custom label (e.g. `"SAMSUNG S24 DI MARCO"`, `"TV CAMERA LETTO"`) or select a different target `profileId` (for `mobile`/`tv` devices).
+- The change is saved instantly via `PUT /api/devices/:id` (`{ name?: string, profileId?: string }`).
 
 ---
 
@@ -458,8 +459,8 @@ KuroTV_S supports profile-isolated synchronization of **MyAnimeList OAuth creden
 
 ### Strict Domain Boundaries
 
-- **Synced fields only**: `clientId`, `accessToken`, `refreshToken`, `expiresAt`, `tokenType`, `username`, `userId`, `picture`, `updatedAt`, plus `'mal_auth'` tombstones.
-- **Never synced**: MAL anime/manga lists, episode caches, MAL plugin preferences/settings, or local MAL highwater timestamps.
+- **Synced fields only**: `clientId`, `accessToken`, `refreshToken`, `expiresAt`, `tokenType`, `username`, `userId`, `picture`, `updatedAt`, plus `'mal_auth'` tombstones. Profile MAL sync preferences (`autoSyncMode`, `autoSyncOnComplete`, `watchingThresholdEnabled`, `watchingThresholdEpisodes`, `audioPreference`) sync separately under `sharedSettings.malSettings`.
+- **Never synced**: MAL anime/manga lists, episode caches, ID mappings, ignored anime lists, pending update queues, or local MAL highwater timestamps.
 - **Zero Worker secrets**: No MAL application secret or hardcoded `clientId` lives in the Worker; the client supplies `clientId` in `MalAuthSyncRecord`.
 - **Per-profile isolation**: Each `mal_auth` row is keyed by `profile_id` (`ON DELETE CASCADE` to `profiles(id)` and cleaned up on `DELETE /api/profiles/:id`).
 
@@ -480,6 +481,9 @@ KuroTV_S supports profile-isolated synchronization of **MyAnimeList OAuth creden
   - `POST /api/mal/oauth/exchange`: performs server-side PKCE `plain` token exchange against MyAnimeList (avoiding browser CORS limits) using the Web Console's dynamic `<window.location.origin>/mal-callback` redirect URI, clears any prior `'mal_auth'` tombstone, and persists the resulting `MalAuthSyncRecord` so paired `KuroTV_M` clients receive it on the next sync pull.
   - `POST /api/mal/accounts/:profileId/refresh` & `DELETE /api/mal/accounts/:profileId`: refresh active OAuth tokens/`@me` metadata or unlink MAL cleanly while committing a `'mal_auth'` tombstone for connected clients.
   - On `myanimelist.net/apiconfig/create`, register **App Type: `Android`** or **`other`** (not `web`) and add both `<origin>/mal-callback` and `kurotv://mal-callback` on separate lines under **App Redirect URL** so the same `Client ID` works seamlessly across Web Panel and `KuroTV_M`.
+
+> **Web-Only Diagnostics & Maintenance (`/api/admin/*`)**:
+> Web Console sessions (`device_type === 'web'`) also have access to `GET /api/admin/stats`, `POST /api/admin/maintenance` (manual >90d tombstone & >24h pairing-code purge), and `DELETE /api/admin/tombstones` (unblocking tombstones from `LIBRERIA`). Device tokens (`mobile`/`tv`) receive HTTP **403 Forbidden** on `/api/admin/*`. Profiles never use PIN locks (`pin_hash` remains unused).
 
 ---
 
