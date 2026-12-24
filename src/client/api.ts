@@ -283,13 +283,26 @@ export class KuroSyncApi {
   /**
    * Generate Ephemeral Single-Use QR Connect Token
    */
-  public async createQrToken(profileId?: string): Promise<{
+  public async createQrToken(
+    profileId?: string,
+    device?: {
+      deviceName?: string;
+      deviceType?: 'mobile' | 'tv' | 'desktop';
+      platform?: string;
+    }
+  ): Promise<{
     ok: boolean;
     qrToken: string;
     expiresAt: number;
     expiresInSeconds: number;
     profileId: string;
   }> {
+    const body: Record<string, string> = {};
+    if (profileId !== undefined) body.profileId = profileId;
+    if (device?.deviceName !== undefined) body.deviceName = device.deviceName;
+    if (device?.deviceType !== undefined) body.deviceType = device.deviceType;
+    if (device?.platform !== undefined) body.platform = device.platform;
+
     return this.request<{
       ok: boolean;
       qrToken: string;
@@ -298,7 +311,7 @@ export class KuroSyncApi {
       profileId: string;
     }>('/api/auth/qr-token', {
       method: 'POST',
-      body: JSON.stringify({ profileId }),
+      body: JSON.stringify(body),
     });
   }
 

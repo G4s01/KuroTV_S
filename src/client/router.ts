@@ -16,8 +16,34 @@ export type SettingsSection =
   | 'database'
   | 'security';
 
+export type ClientConnectDeviceType = 'desktop' | 'mobile' | 'tv';
+
+export type ClientConnectRedirectValidation =
+  | {
+      ok: true;
+      redirectUri: string;
+      displayTarget: string;
+      kind: 'loopback' | 'custom-scheme';
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export type ClientConnectStateValidation =
+  | { ok: true; state: string }
+  | { ok: false; error: string };
+
 export type AppRoute =
   | { kind: 'pair'; code: string }
+  | {
+      kind: 'connect';
+      redirectUri: string;
+      state: string;
+      deviceName: string;
+      deviceType: ClientConnectDeviceType;
+      platform: string;
+    }
   | { kind: 'mal-callback'; search: string }
   | {
       kind: 'dashboard';
@@ -73,6 +99,146 @@ export function isMalCallbackPathname(pathname: string): boolean {
   return lower === '/mal-callback' || lower.startsWith('/mal-callback/');
 }
 
+function normalizeConnectDeviceType(raw: string | null): ClientConnectDeviceType {
+  const normalized = (raw || '').trim().toLowerCase();
+  if (normalized === 'mobile' || normalized === 'tv' || normalized === 'desktop') {
+    return normalized;
+  }
+  return 'desktop';
+}
+
+const LOOPBACK_REDIRECT_REGEX =
+  /^http:\/\/(127\.0\.0\.1|localhost):([1-9][0-9]{0,4})\/kurosync-callback$/i;
+const CUSTOM_SCHEME_REDIRECT_REGEX = /^kurosync:\/\/connect$/i;
+const CONNECT_STATE_REGEX = /^[A-Za-z0-9._~-]{16,128}$/;
+
+export function validateClientConnectRedirectUri(
+  raw: string
+): ClientConnectRedirectValidation {
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'REDIRECT_URI MANCANTE O NON VALIDO.' };
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'REDIRECT_URI MANCANTE.' };
+  }
+
+  if (
+    trimmed.includes('#') ||
+    trimmed.includes('?') ||
+    trimmed.includes('@') ||
+    trimmed.includes('\\') ||
+    /[\s\u0000-\u001F\u007F]/.test(trimmed)
+  ) {
+    return {
+      ok: false,
+      error:
+        'REDIRECT_URI NON VALIDO: CREDENZIALI, QUERY, FRAMMENTI O CARATTERI NON CONSENTITI.',
+    };
+  }
+
+  const loopbackMatch = LOOPBACK_REDIRECT_REGEX.exec(trimmed);
+  if (loopbackMatch) {
+    const host = loopbackMatch[1].toLowerCase();
+    const portStr = loopbackMatch[2];
+    const port = Number(portStr);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return {
+        ok: false,
+        error: 'REDIRECT_URI NON VALIDO: PORTA LOOPBACK FUORI INTERVALLO (1-65535).',
+      };
+    }
+
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        parsed.protocol !== 'http:' ||
+        parsed.hostname !== host ||
+        parsed.pathname !== '/kurosync-callback' ||
+        parsed.username !== '' ||
+        parsed.password !== '' ||
+        parsed.hash !== '' ||
+        parsed.search !== ''
+      ) {
+        return {
+          ok: false,
+          error: 'REDIRECT_URI NON VALIDO: FORMATO LOOPBACK NON SUPPORTATO.',
+        };
+      }
+    } catch {
+      return { ok: false, error: 'REDIRECT_URI NON VALIDO.' };
+    }
+
+    const displayTarget = `${host}:${port}`;
+    return {
+      ok: true,
+      redirectUri: `http://${displayTarget}/kurosync-callback`,
+      displayTarget,
+      kind: 'loopback',
+    };
+  }
+
+  if (CUSTOM_SCHEME_REDIRECT_REGEX.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        parsed.protocol !== 'kurosync:' ||
+        parsed.hostname.toLowerCase() !== 'connect' ||
+        parsed.port !== '' ||
+        parsed.pathname !== '' ||
+        parsed.username !== '' ||
+        parsed.password !== '' ||
+        parsed.hash !== '' ||
+        parsed.search !== ''
+      ) {
+        return {
+          ok: false,
+          error: 'REDIRECT_URI NON VALIDO: USARE ESCLUSIVAMENTE KUROSYNC://CONNECT.',
+        };
+      }
+    } catch {
+      return { ok: false, error: 'REDIRECT_URI NON VALIDO.' };
+    }
+
+    return {
+      ok: true,
+      redirectUri: 'kurosync://connect',
+      displayTarget: 'kurosync://connect',
+      kind: 'custom-scheme',
+    };
+  }
+
+  return {
+    ok: false,
+    error:
+      'REDIRECT_URI NON AUTORIZZATO: CONSENTITI SOLO LOOPBACK HTTP (127.0.0.1 / LOCALHOST) SU /KUROSYNC-CALLBACK O KUROSYNC://CONNECT.',
+  };
+}
+
+export function validateClientConnectState(raw: string): ClientConnectStateValidation {
+  if (typeof raw !== 'string' || !CONNECT_STATE_REGEX.test(raw)) {
+    return {
+      ok: false,
+      error:
+        'PARAMETRO STATE NON VALIDO: RICHIESTI 16-128 CARATTERI [A-Z0-9._~-].',
+    };
+  }
+  return { ok: true, state: raw };
+}
+
+export function buildClientConnectCallbackUrl(
+  redirectUri: string,
+  params: Record<string, string>
+): string {
+  const validated = validateClientConnectRedirectUri(redirectUri);
+  if (!validated.ok) {
+    throw new Error(validated.error);
+  }
+  const searchParams = new URLSearchParams(params);
+  return `${validated.redirectUri}?${searchParams.toString()}`;
+}
+
 export function getDashboardTabPath(
   tab: DashboardTab,
   libraryTab?: LibraryTab,
@@ -96,6 +262,20 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
     return {
       kind: 'pair',
       code: params.get('code') || '',
+    };
+  }
+
+  if (lower === '/connect') {
+    const params = new URLSearchParams(search);
+    const deviceName = (params.get('device_name') || '').trim() || 'KuroTV Desktop';
+    const platform = (params.get('platform') || '').trim() || 'desktop';
+    return {
+      kind: 'connect',
+      redirectUri: params.get('redirect_uri') || '',
+      state: params.get('state') || '',
+      deviceName,
+      deviceType: normalizeConnectDeviceType(params.get('device_type')),
+      platform,
     };
   }
 
@@ -280,6 +460,9 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
 export function getRouteTitle(route: AppRoute): string {
   if (route.kind === 'pair') {
     return 'ACCOPPIA TV — KUROSYNC';
+  }
+  if (route.kind === 'connect') {
+    return 'AUTORIZZA DISPOSITIVO — KUROSYNC';
   }
   if (route.kind === 'mal-callback') {
     return 'MYANIMELIST — KUROSYNC';

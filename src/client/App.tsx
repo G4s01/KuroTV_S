@@ -4,6 +4,7 @@ import { Navbar } from './components/Navbar';
 import { SetupWizard } from './views/SetupWizard';
 import { MasterLogin } from './views/MasterLogin';
 import { TvPairView } from './views/TvPairView';
+import { ClientConnectView } from './views/ClientConnectView';
 import { LibraryView } from './views/Dashboard/LibraryView';
 import { ProfilesView } from './views/Dashboard/ProfilesView';
 import { DevicesView } from './views/Dashboard/DevicesView';
@@ -357,6 +358,20 @@ export const App: React.FC = () => {
           loadProfiles();
         }}
         onNavigateHome={() => navigate('/')}
+      />
+    );
+  }
+
+  if (route.kind === 'connect') {
+    return (
+      <ClientConnectView
+        redirectUri={route.redirectUri}
+        state={route.state}
+        deviceName={route.deviceName}
+        deviceType={route.deviceType}
+        platform={route.platform}
+        profiles={profiles}
+        activeProfileId={activeProfileId}
       />
     );
   }
