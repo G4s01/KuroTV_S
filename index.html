@@ -31,10 +31,33 @@
         } catch (e) {}
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.accent = accent;
+        var themeColorHex = theme === 'light' ? '#F4F4F5' : '#000000';
+        try {
+          if (localStorage.getItem('kurosync-profile-theme-sync') === 'true') {
+            var rawOverride = localStorage.getItem('kurosync-profile-theme-override');
+            if (rawOverride) {
+              var parsed = JSON.parse(rawOverride);
+              if (parsed && (parsed.mode === 'dark' || parsed.mode === 'light') && parsed.vars && typeof parsed.vars === 'object') {
+                theme = parsed.mode;
+                document.documentElement.dataset.theme = theme;
+                document.documentElement.dataset.profileTheme = 'custom';
+                Object.keys(parsed.vars).forEach(function (k) {
+                  var v = parsed.vars[k];
+                  if (k.indexOf('--ks-') === 0 && typeof v === 'string' && !/[;{}]/.test(v)) {
+                    document.documentElement.style.setProperty(k, v);
+                  }
+                });
+                if (typeof parsed.vars['--ks-bg'] === 'string') {
+                  themeColorHex = parsed.vars['--ks-bg'];
+                }
+              }
+            }
+          }
+        } catch (e) {}
         var csMeta = document.querySelector('meta[name="color-scheme"]');
         if (csMeta) csMeta.setAttribute('content', theme);
         var tcMeta = document.querySelector('meta[name="theme-color"]');
-        if (tcMeta) tcMeta.setAttribute('content', theme === 'light' ? '#F4F4F5' : '#000000');
+        if (tcMeta) tcMeta.setAttribute('content', themeColorHex);
       })();
     </script>
     <link rel="icon" type="image/png" href="/icon.png" />
@@ -309,6 +332,86 @@
 
       input[type="password"], .raw-token, .code-preview, .raw-token::placeholder {
         text-transform: none;
+      }
+
+      .ks-checkerboard {
+        background-color: #242424;
+        background-image:
+          linear-gradient(45deg, #404040 25%, transparent 25%),
+          linear-gradient(-45deg, #404040 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #404040 75%),
+          linear-gradient(-45deg, transparent 75%, #404040 75%);
+        background-size: 10px 10px;
+        background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+        forced-color-adjust: none;
+      }
+
+      .ks-alpha-slider {
+        --slider-track-size: 8px;
+        --slider-thumb-size: 18px;
+        --slider-track-radius: 999px;
+        --slider-thumb-radius: 50%;
+        --slider-track-color: var(--ks-border-strong);
+        --slider-fill-color: var(--ks-primary);
+        --slider-thumb-color: var(--ks-primary);
+        --slider-progress: calc(var(--control-value, 100) * 1%);
+        appearance: none;
+        -webkit-appearance: none;
+        inline-size: 100%;
+        block-size: 28px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .ks-alpha-slider::-webkit-slider-runnable-track {
+        block-size: var(--slider-track-size);
+        border: 0;
+        border-radius: var(--slider-track-radius);
+        background: linear-gradient(
+          to right,
+          var(--slider-fill-color) var(--slider-progress),
+          var(--slider-track-color) var(--slider-progress)
+        );
+      }
+
+      .ks-alpha-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        inline-size: var(--slider-thumb-size);
+        block-size: var(--slider-thumb-size);
+        margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+        border: 2px solid var(--ks-bg);
+        border-radius: var(--slider-thumb-radius);
+        background: var(--slider-thumb-color);
+      }
+
+      .ks-alpha-slider::-moz-range-track {
+        block-size: var(--slider-track-size);
+        border: 0;
+        border-radius: var(--slider-track-radius);
+        background: var(--slider-track-color);
+      }
+
+      .ks-alpha-slider::-moz-range-progress {
+        block-size: var(--slider-track-size);
+        border-radius: var(--slider-track-radius);
+        background: var(--slider-fill-color);
+      }
+
+      .ks-alpha-slider::-moz-range-thumb {
+        inline-size: var(--slider-thumb-size);
+        block-size: var(--slider-thumb-size);
+        border: 2px solid var(--ks-bg);
+        border-radius: var(--slider-thumb-radius);
+        background: var(--slider-thumb-color);
+      }
+
+      .ks-alpha-slider:focus-visible {
+        outline: 2px solid var(--ks-focus-ring);
+        outline-offset: 2px;
       }
 
       button:focus-visible,

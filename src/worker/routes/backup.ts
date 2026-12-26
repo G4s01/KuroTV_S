@@ -2,9 +2,20 @@ import { Hono } from "hono";
 import type { AppEnv } from "../types";
 import { requireAuth } from "../middleware/auth";
 import {
+  normalizeConfirmSingleEpisodeDownload,
   normalizeMalSettings,
+  normalizeNotificationSettings,
   normalizePlayerTapDelayMs,
+  normalizeThemeSettings,
 } from "../../../packages/sync-client/src/types";
+
+const EXCLUDED_BACKUP_SETTING_KEYS = new Set([
+  "player.brightness",
+  "navBarMode",
+  "customDirectoryUri",
+  "wifiOnly",
+  "NOTIFICATION_STATE",
+]);
 
 export const backupRouter = new Hono<AppEnv>();
 
@@ -302,7 +313,7 @@ backupRouter.post("/sync/import", async (c) => {
     ) {
       continue;
     }
-    if (key === "player.brightness" || key === "navBarMode") {
+    if (EXCLUDED_BACKUP_SETTING_KEYS.has(key)) {
       continue;
     }
 
@@ -331,6 +342,36 @@ backupRouter.post("/sync/import", async (c) => {
           continue;
         }
         valueJson = JSON.stringify(normalizeMalSettings(parsed));
+      } catch {
+        continue;
+      }
+    } else if (key === "themeSettings") {
+      try {
+        const parsed = JSON.parse(valueJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          continue;
+        }
+        valueJson = JSON.stringify(normalizeThemeSettings(parsed));
+      } catch {
+        continue;
+      }
+    } else if (key === "notificationSettings") {
+      try {
+        const parsed = JSON.parse(valueJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          continue;
+        }
+        valueJson = JSON.stringify(normalizeNotificationSettings(parsed));
+      } catch {
+        continue;
+      }
+    } else if (key === "confirmSingleEpisodeDownload") {
+      try {
+        const parsed = JSON.parse(valueJson);
+        if (typeof parsed !== "boolean") {
+          continue;
+        }
+        valueJson = JSON.stringify(normalizeConfirmSingleEpisodeDownload(parsed));
       } catch {
         continue;
       }

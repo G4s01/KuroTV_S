@@ -7,6 +7,7 @@ interface CardProps {
   className?: string;
   onClick?: () => void;
   hoverable?: boolean;
+  'aria-label'?: string;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -15,12 +16,14 @@ export const Card: React.FC<CardProps> = ({
   className,
   onClick,
   hoverable = false,
+  'aria-label': ariaLabel,
 }) => {
   const [isHovered, setIsHovered] = React.useState(false);
 
   return (
     <div
       className={className}
+      aria-label={ariaLabel}
       onClick={onClick}
       onMouseEnter={() => hoverable && setIsHovered(true)}
       onMouseLeave={() => hoverable && setIsHovered(false)}

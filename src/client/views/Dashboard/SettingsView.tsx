@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { resolveThemeColors } from '@kurosync/sync-client';
 import { oledTheme, FONT_MONO, commonStyles, getAccentPreset, useTheme } from '../../theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
@@ -6,8 +7,10 @@ import { Badge, type BadgeVariant } from '../../components/Badge';
 import {
   ActivityIcon,
   ArrowLeftIcon,
+  BellIcon,
   ChevronRightIcon,
   ClockIcon,
+  DownloadIcon,
   LinkIcon,
   PaletteIcon,
   PlayIcon,
@@ -28,11 +31,18 @@ import {
   type ProfileSyncSettings,
 } from './settings/settingsTypes';
 import { AppearanceSettingsCard } from './settings/AppearanceSettingsCard';
+import { ThemeSyncSettingsCard } from './settings/ThemeSyncSettingsCard';
 import { PlayerSettingsCard } from './settings/PlayerSettingsCard';
+import { NotificationsSettingsCard } from './settings/NotificationsSettingsCard';
+import { DownloadsSettingsCard } from './settings/DownloadsSettingsCard';
 import { SourceSettingsCard } from './settings/SourceSettingsCard';
 import { RetentionSettingsCard } from './settings/RetentionSettingsCard';
 import { AdminMaintenanceCard } from './settings/AdminMaintenanceCard';
 import { SecurityPanel } from './settings/SecurityPanel';
+import {
+  formatNotificationSettingsSummary,
+  formatThemeSettingsSummary,
+} from './settings/themeStudio/themeStudioHelpers';
 
 interface SettingsViewProps {
   profiles: ProfileRecord[];
@@ -76,9 +86,24 @@ const SECTION_META: Record<
     subtitle: 'TEMA CONSOLE E COLORE ACCENTO INTERFACCIA.',
     scope: 'browser',
   },
+  themes: {
+    title: 'TEMI & PALETTE',
+    subtitle: 'TEMI CORE, 12 PRESET CURATI E STUDIO CUSTOM JSON SINCRONIZZATI PER PROFILO.',
+    scope: 'profile',
+  },
   player: {
     title: 'PLAYER & ANISKIP',
     subtitle: 'PREFERENZE RIPRODUZIONE VIDEO, SERVER E ANISKIP SINCRONIZZATE PER PROFILO.',
+    scope: 'profile',
+  },
+  notifications: {
+    title: 'NOTIFICHE',
+    subtitle: 'NOTIFICHE NUOVI EPISODI, AGGIORNAMENTI APP E INTERVALLI SINCRONIZZATI PER PROFILO.',
+    scope: 'profile',
+  },
+  downloads: {
+    title: 'DOWNLOAD',
+    subtitle: 'CONFERMA DOWNLOAD SINGOLO EPISODIO SINCRONIZZATA PER PROFILO.',
     scope: 'profile',
   },
   source: {
@@ -116,7 +141,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [backHovered, setBackHovered] = useState(false);
 
-  const { theme, isDark, accent } = useTheme();
+  const { theme, isDark, accent, profileThemeSync, applyProfileThemeOverride } = useTheme();
+  const profileThemeSyncRef = React.useRef(profileThemeSync);
+  profileThemeSyncRef.current = profileThemeSync;
   const activePreset = getAccentPreset(accent);
   const accentSwatchHex = isDark ? activePreset.darkHex : activePreset.lightHex;
   const themeFormalLabel = theme === 'dark' ? 'SCURO' : 'CHIARO';
@@ -143,7 +170,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setError(null);
     try {
       const res = await api.pullLibrary(0, targetProfileId);
-      setSettings(parseSharedSettings(res.deltas.sharedSettings));
+      const parsed = parseSharedSettings(res.deltas.sharedSettings);
+      setSettings(parsed);
+      if (profileThemeSyncRef.current && res.deltas.sharedSettings?.themeSettings) {
+        applyProfileThemeOverride(
+          resolveThemeColors(parsed.themeSettings),
+          parsed.themeSettings.mode,
+          true
+        );
+      }
     } catch (err: any) {
       setError(
         err?.message
@@ -153,7 +188,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [targetProfileId]);
+  }, [targetProfileId, applyProfileThemeOverride]);
 
   useEffect(() => {
     loadSettings();
@@ -341,8 +376,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {isProfileScoped && errorBanner}
 
         {section === 'appearance' && <AppearanceSettingsCard />}
+        {section === 'themes' && (
+          <ThemeSyncSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
+        )}
         {section === 'player' && (
           <PlayerSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
+        )}
+        {section === 'notifications' && (
+          <NotificationsSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
+        )}
+        {section === 'downloads' && (
+          <DownloadsSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
         )}
         {section === 'source' && (
           <SourceSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
@@ -383,6 +427,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         : undefined,
       items: [
         {
+          id: 'themes',
+          title: 'TEMI & PALETTE',
+          subtitle: 'TEMI CORE, 12 PRESET CURATI E STUDIO CUSTOM JSON DUAL-MODE',
+          summary: formatThemeSettingsSummary(settings.themeSettings),
+          summaryVariant: 'accent',
+          accentSwatchHex: resolveThemeColors(settings.themeSettings).primary,
+          icon: <PaletteIcon size={17} color={oledTheme.colors.primary} aria-hidden="true" />,
+          iconBg: oledTheme.colors.primarySoft,
+          iconBorder: oledTheme.colors.primary,
+        },
+        {
           id: 'player',
           title: 'PLAYER & ANISKIP',
           subtitle: 'AUTOPLAY, QUALITÀ STREAM, SERVER, TAP DELAY E SKIP SIGLE',
@@ -393,6 +448,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           icon: <PlayIcon size={17} color={oledTheme.colors.primary} aria-hidden="true" />,
           iconBg: oledTheme.colors.primarySoft,
           iconBorder: oledTheme.colors.primary,
+        },
+        {
+          id: 'notifications',
+          title: 'NOTIFICHE',
+          subtitle: 'AVVISI NUOVI EPISODI, AGGIORNAMENTI APP E INTERVALLI BACKGROUND',
+          summary: formatNotificationSettingsSummary(settings.notificationSettings),
+          summaryVariant: settings.notificationSettings.enabled ? 'info' : 'default',
+          icon: <BellIcon size={17} color={oledTheme.colors.info} aria-hidden="true" />,
+          iconBg: oledTheme.colors.infoSoft,
+          iconBorder: oledTheme.colors.info,
+        },
+        {
+          id: 'downloads',
+          title: 'DOWNLOAD',
+          subtitle: 'MODALE CONFERMA PRIMA DEL DOWNLOAD DI UN SINGOLO EPISODIO',
+          summary: settings.confirmSingleEpisodeDownload ? 'CONFERMA ON' : 'CONFERMA OFF',
+          summaryVariant: settings.confirmSingleEpisodeDownload ? 'success' : 'default',
+          icon: <DownloadIcon size={17} color={oledTheme.colors.warning} aria-hidden="true" />,
+          iconBg: oledTheme.colors.warningSoft,
+          iconBorder: oledTheme.colors.warning,
         },
         {
           id: 'source',

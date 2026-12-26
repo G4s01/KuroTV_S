@@ -1,3 +1,14 @@
+import {
+  DEFAULT_CONFIRM_SINGLE_EPISODE_DOWNLOAD,
+  DEFAULT_NOTIFICATION_SETTINGS,
+  createDefaultThemeSettings,
+  normalizeConfirmSingleEpisodeDownload,
+  normalizeNotificationSettings,
+  normalizeThemeSettings,
+  type NotificationSettings,
+  type ThemeSettings,
+} from '@kurosync/sync-client';
+
 export type AniSkipMode = 'manual' | 'auto' | 'disabled';
 
 export interface AniSkipSettingsValue {
@@ -141,6 +152,9 @@ export interface ProfileSyncSettings {
   customDomain: string;
   historyRetentionDays: HistoryRetentionDays;
   searchHistoryRetentionDays: HistoryRetentionDays;
+  themeSettings: ThemeSettings;
+  notificationSettings: NotificationSettings;
+  confirmSingleEpisodeDownload: boolean;
 }
 
 export const DEFAULT_PROFILE_SYNC_SETTINGS: ProfileSyncSettings = {
@@ -154,6 +168,9 @@ export const DEFAULT_PROFILE_SYNC_SETTINGS: ProfileSyncSettings = {
   customDomain: '',
   historyRetentionDays: 90,
   searchHistoryRetentionDays: 90,
+  themeSettings: createDefaultThemeSettings(),
+  notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS },
+  confirmSingleEpisodeDownload: DEFAULT_CONFIRM_SINGLE_EPISODE_DOWNLOAD,
 };
 
 function normalizeAniSkipSettings(raw: unknown): AniSkipSettingsValue {
@@ -248,6 +265,11 @@ export function parseSharedSettings(raw: Record<string, any> | undefined | null)
     searchHistoryRetentionDays: normalizeRetention(
       src.searchHistoryRetentionDays,
       SEARCH_RETENTION_OPTIONS.map((o) => o.value)
+    ),
+    themeSettings: normalizeThemeSettings(src.themeSettings),
+    notificationSettings: normalizeNotificationSettings(src.notificationSettings),
+    confirmSingleEpisodeDownload: normalizeConfirmSingleEpisodeDownload(
+      src.confirmSingleEpisodeDownload
     ),
   };
 }

@@ -10,7 +10,10 @@ export type LibraryTab =
 export type SettingsSection =
   | 'hub'
   | 'appearance'
+  | 'themes'
   | 'player'
+  | 'notifications'
+  | 'downloads'
   | 'source'
   | 'retention'
   | 'database'
@@ -75,7 +78,10 @@ const LIBRARY_SUBTAB_PATHS: Record<LibraryTab, string> = {
 const SETTINGS_SECTION_PATHS: Record<SettingsSection, string> = {
   hub: '/settings',
   appearance: '/settings/appearance',
+  themes: '/settings/themes',
   player: '/settings/player',
+  notifications: '/settings/notifications',
+  downloads: '/settings/downloads',
   source: '/settings/source',
   retention: '/settings/retention',
   database: '/settings/database',
@@ -386,6 +392,16 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
     };
   }
 
+  if (lower === '/settings/themes' || lower === '/settings/temi') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'themes',
+      canonicalPath: '/settings/themes',
+    };
+  }
+
   if (lower === '/settings/player') {
     return {
       kind: 'dashboard',
@@ -393,6 +409,26 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
       libraryTab: 'continue_watching',
       settingsSection: 'player',
       canonicalPath: '/settings/player',
+    };
+  }
+
+  if (lower === '/settings/notifications' || lower === '/settings/notifiche') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'notifications',
+      canonicalPath: '/settings/notifications',
+    };
+  }
+
+  if (lower === '/settings/downloads' || lower === '/settings/download') {
+    return {
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'downloads',
+      canonicalPath: '/settings/downloads',
     };
   }
 
@@ -482,7 +518,10 @@ export function getRouteTitle(route: AppRoute): string {
       return 'MYANIMELIST — KUROSYNC';
     case 'settings':
       if (route.settingsSection === 'appearance') return 'ASPETTO — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'themes') return 'TEMI & PALETTE — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'player') return 'PLAYER & ANISKIP — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'notifications') return 'NOTIFICHE — IMPOSTAZIONI — KUROSYNC';
+      if (route.settingsSection === 'downloads') return 'DOWNLOAD — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'source') return 'SORGENTE ANIMEWORLD — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'retention') return 'PRIVACY & RETENTION — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'database') return 'DATABASE & MANUTENZIONE — IMPOSTAZIONI — KUROSYNC';

@@ -3,8 +3,11 @@ import type { AppEnv } from "../types";
 import { requireAuth } from "../middleware/auth";
 import { purgeOldTombstones } from "../maintenance";
 import {
+  normalizeConfirmSingleEpisodeDownload,
   normalizeMalSettings,
+  normalizeNotificationSettings,
   normalizePlayerTapDelayMs,
+  normalizeThemeSettings,
 } from "../../../packages/sync-client/src/types";
 import type {
   AnimeItem,
@@ -16,6 +19,15 @@ import type {
 } from "@kurosync/sync-client";
 
 const DEVICE_LOCAL_SETTING_KEYS = new Set(["player.brightness", "navBarMode"]);
+const EXCLUDED_DEVICE_ONLY_SETTING_KEYS = new Set([
+  "customDirectoryUri",
+  "wifiOnly",
+  "NOTIFICATION_STATE",
+]);
+
+function isExcludedSettingKey(key: string): boolean {
+  return DEVICE_LOCAL_SETTING_KEYS.has(key) || EXCLUDED_DEVICE_ONLY_SETTING_KEYS.has(key);
+}
 
 export const syncRouter = new Hono<AppEnv>();
 
@@ -180,7 +192,7 @@ syncRouter.get("/sync/pull", async (c) => {
       } catch {
         searchHistory = [];
       }
-    } else if (DEVICE_LOCAL_SETTING_KEYS.has(row.key)) {
+    } else if (isExcludedSettingKey(row.key)) {
       continue;
     } else if (row.key === "playerTapDelayMs") {
       try {
@@ -196,6 +208,33 @@ syncRouter.get("/sync/pull", async (c) => {
         }
       } catch {
         // Ignore corrupt malSettings JSON
+      }
+    } else if (row.key === "themeSettings") {
+      try {
+        const parsed = JSON.parse(row.value_json);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          sharedSettings[row.key] = normalizeThemeSettings(parsed);
+        }
+      } catch {
+        // Ignore corrupt themeSettings JSON
+      }
+    } else if (row.key === "notificationSettings") {
+      try {
+        const parsed = JSON.parse(row.value_json);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          sharedSettings[row.key] = normalizeNotificationSettings(parsed);
+        }
+      } catch {
+        // Ignore corrupt notificationSettings JSON
+      }
+    } else if (row.key === "confirmSingleEpisodeDownload") {
+      try {
+        const parsed = JSON.parse(row.value_json);
+        if (typeof parsed === "boolean") {
+          sharedSettings[row.key] = normalizeConfirmSingleEpisodeDownload(parsed);
+        }
+      } catch {
+        // Ignore corrupt confirmSingleEpisodeDownload JSON
       }
     } else {
       try {
@@ -722,13 +761,18 @@ syncRouter.post("/sync/push", async (c) => {
       if (!key || rawValue === undefined) {
         continue;
       }
-      if (DEVICE_LOCAL_SETTING_KEYS.has(key)) {
+      if (isExcludedSettingKey(key)) {
         continue;
       }
       if (
-        key === "malSettings" &&
+        (key === "malSettings" ||
+          key === "themeSettings" ||
+          key === "notificationSettings") &&
         (rawValue === null || typeof rawValue !== "object" || Array.isArray(rawValue))
       ) {
+        continue;
+      }
+      if (key === "confirmSingleEpisodeDownload" && typeof rawValue !== "boolean") {
         continue;
       }
       const value =
@@ -736,6 +780,12 @@ syncRouter.post("/sync/push", async (c) => {
           ? normalizePlayerTapDelayMs(rawValue)
           : key === "malSettings"
           ? normalizeMalSettings(rawValue)
+          : key === "themeSettings"
+          ? normalizeThemeSettings(rawValue)
+          : key === "notificationSettings"
+          ? normalizeNotificationSettings(rawValue)
+          : key === "confirmSingleEpisodeDownload"
+          ? normalizeConfirmSingleEpisodeDownload(rawValue)
           : rawValue;
       const serializedValue = JSON.stringify(value);
       if (serializedValue === undefined) {

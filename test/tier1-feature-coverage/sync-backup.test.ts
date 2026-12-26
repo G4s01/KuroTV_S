@@ -781,4 +781,136 @@ describe("Tier 1: Backup Export & Import (Feature 16)", () => {
       audioPreference: "sub",
     });
   });
+
+  it("16.9 themeSettings, notificationSettings & confirmSingleEpisodeDownload round-trip per profile and restore cleanly on backup export/import", async () => {
+    await seedAuthContext(
+      env.DB,
+      FIXTURE_PROFILE_SECONDARY.id,
+      FIXTURE_PROFILE_SECONDARY.name,
+      TEST_TOKEN_2
+    );
+    const secondHarness = new TestHarness().setBearerToken(TEST_TOKEN_2);
+
+    await harness.post("/api/sync/push", {
+      sharedSettings: {
+        themeSettings: {
+          family: "oled",
+          mode: "light", // forced to 'dark' by single-mode preset
+          presetId: "tokyo-night",
+          modes: { oled: "light", pikachu: "dark", orchid: "dark", rainbow: "dark", custom: "dark" },
+          customPalettes: {
+            dark: { primary: "#7aa2f7", focusGlow: "rgba(122,162,247,0.25)", text: "rgba(255,255,255,0.2)" },
+            light: { overlay: "transparent" },
+          },
+        },
+        notificationSettings: {
+          enabled: false,
+          episodesEnabled: false,
+          includeFavorites: true,
+          episodeCheckIntervalMinutes: 15,
+          updatesEnabled: false,
+          updateCheckIntervalMinutes: 4320,
+        },
+        confirmSingleEpisodeDownload: true,
+      },
+    });
+
+    await secondHarness.post("/api/sync/push", {
+      sharedSettings: {
+        themeSettings: {
+          family: "custom",
+          mode: "light",
+          presetId: "paper-warm", // forced null because family === 'custom'
+          customPalettes: {
+            dark: {},
+            light: { primary: "#047857" },
+          },
+        },
+        confirmSingleEpisodeDownload: false,
+      },
+    });
+
+    const pull1 = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(pull1.status).toBe(200);
+    expect(pull1.body.deltas.sharedSettings.themeSettings).toEqual({
+      family: "oled",
+      mode: "dark",
+      presetId: "tokyo-night",
+      modes: { oled: "light", pikachu: "dark", orchid: "dark", rainbow: "dark", custom: "dark" },
+      customPalettes: {
+        dark: { primary: "#7AA2F7", focusGlow: "rgba(122, 162, 247, 0.25)" },
+        light: { overlay: "transparent" },
+      },
+    });
+    expect(pull1.body.deltas.sharedSettings.notificationSettings).toEqual({
+      enabled: false,
+      episodesEnabled: false,
+      includeFavorites: true,
+      episodeCheckIntervalMinutes: 15,
+      updatesEnabled: false,
+      updateCheckIntervalMinutes: 4320,
+    });
+    expect(pull1.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(true);
+
+    const pull2 = await secondHarness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(pull2.body.deltas.sharedSettings.themeSettings.family).toBe("custom");
+    expect(pull2.body.deltas.sharedSettings.themeSettings.presetId).toBeNull();
+    expect(pull2.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(false);
+    expect("notificationSettings" in pull2.body.deltas.sharedSettings).toBe(false);
+
+    // Export -> wipe -> import preserves all 3 keys accurately
+    const exportRes = await harness.get<any>("/api/sync/export");
+    expect(exportRes.status).toBe(200);
+
+    await clearDatabase(env.DB);
+    await ensureSchema(env.DB);
+    await seedAuthContext(env.DB, FIXTURE_PROFILE_PRIMARY.id, FIXTURE_PROFILE_PRIMARY.name, TEST_TOKEN_1);
+
+    const importRes = await harness.post<{ ok: boolean }>("/api/sync/import", exportRes.body);
+    expect(importRes.status).toBe(200);
+    expect(importRes.body.ok).toBe(true);
+
+    const restoredPull1 = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(restoredPull1.body.deltas.sharedSettings.themeSettings).toEqual(
+      pull1.body.deltas.sharedSettings.themeSettings
+    );
+    expect(restoredPull1.body.deltas.sharedSettings.notificationSettings).toEqual(
+      pull1.body.deltas.sharedSettings.notificationSettings
+    );
+    expect(restoredPull1.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(true);
+
+    // Legacy backup without the 3 new keys restores cleanly without fabricating them
+    await clearDatabase(env.DB);
+    await ensureSchema(env.DB);
+    await seedAuthContext(env.DB, FIXTURE_PROFILE_PRIMARY.id, FIXTURE_PROFILE_PRIMARY.name, TEST_TOKEN_1);
+
+    const legacyImport = await harness.post<{ ok: boolean }>("/api/sync/import", {
+      version: 1,
+      profiles: [{ id: FIXTURE_PROFILE_PRIMARY.id, name: FIXTURE_PROFILE_PRIMARY.name }],
+      sharedSettings: [
+        {
+          profile_id: FIXTURE_PROFILE_PRIMARY.id,
+          key: "preferredQuality",
+          value_json: '"720p"',
+          updated_at: 1700000000000,
+          server_updated_at: 1700000000000,
+        },
+      ],
+    });
+    expect(legacyImport.status).toBe(200);
+
+    const legacyPull = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+      "/api/sync/pull?since=0"
+    );
+    expect(legacyPull.body.deltas.sharedSettings.preferredQuality).toBe("720p");
+    expect("themeSettings" in legacyPull.body.deltas.sharedSettings).toBe(false);
+    expect("notificationSettings" in legacyPull.body.deltas.sharedSettings).toBe(false);
+    expect("confirmSingleEpisodeDownload" in legacyPull.body.deltas.sharedSettings).toBe(false);
+  });
 });

@@ -818,4 +818,126 @@ describe("Tier 2: Delta Sync Boundary & Corner Cases", () => {
       expect("playerTapDelayMs" in prof1NoChanges.body.deltas.sharedSettings).toBe(false);
     });
   });
+
+  // ==========================================================================
+  // 8. Theme, Notifications, Download Confirmation & Device-Local Boundaries
+  // ==========================================================================
+  describe("8. themeSettings, notificationSettings, confirmSingleEpisodeDownload & Blocked Local Keys", () => {
+    it("8.1 rejects device-local keys (customDirectoryUri, wifiOnly, NOTIFICATION_STATE) on push, pull, and backup import", async () => {
+      harness.setBearerToken(token1);
+
+      const pushRes = await harness.post<{ ok: boolean; appliedCount: number }>("/api/sync/push", {
+        sharedSettings: {
+          customDirectoryUri: "content://com.android.externalstorage.documents/tree/primary",
+          wifiOnly: true,
+          NOTIFICATION_STATE: { lastEpisodeCheckAt: 12345 },
+          "player.brightness": 0.9,
+          navBarMode: "floating",
+          confirmSingleEpisodeDownload: false,
+        },
+      });
+      expect(pushRes.status).toBe(200);
+      expect(pushRes.body.appliedCount).toBe(1);
+
+      const pullRes = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+        "/api/sync/pull?since=0"
+      );
+      expect(pullRes.status).toBe(200);
+      expect("customDirectoryUri" in pullRes.body.deltas.sharedSettings).toBe(false);
+      expect("wifiOnly" in pullRes.body.deltas.sharedSettings).toBe(false);
+      expect("NOTIFICATION_STATE" in pullRes.body.deltas.sharedSettings).toBe(false);
+      expect("player.brightness" in pullRes.body.deltas.sharedSettings).toBe(false);
+      expect("navBarMode" in pullRes.body.deltas.sharedSettings).toBe(false);
+      expect(pullRes.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(false);
+
+      // Backup import must also ignore blocked keys and corrupt typed values without 500
+      const importRes = await harness.post<{ ok: boolean }>("/api/sync/import", {
+        version: 1,
+        profiles: [{ id: profile1Id, name: "Primary Profile" }],
+        sharedSettings: [
+          { profile_id: profile1Id, key: "customDirectoryUri", value_json: '"content://bad"' },
+          { profile_id: profile1Id, key: "wifiOnly", value_json: "true" },
+          { profile_id: profile1Id, key: "NOTIFICATION_STATE", value_json: '{"a":1}' },
+          { profile_id: profile1Id, key: "themeSettings", value_json: "{broken" },
+          { profile_id: profile1Id, key: "notificationSettings", value_json: '"not-an-object"' },
+          { profile_id: profile1Id, key: "confirmSingleEpisodeDownload", value_json: '"yes"' },
+        ],
+      });
+      expect(importRes.status).toBe(200);
+
+      const afterImport = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+        "/api/sync/pull?since=0"
+      );
+      expect("customDirectoryUri" in afterImport.body.deltas.sharedSettings).toBe(false);
+      expect("wifiOnly" in afterImport.body.deltas.sharedSettings).toBe(false);
+      expect("NOTIFICATION_STATE" in afterImport.body.deltas.sharedSettings).toBe(false);
+      expect(afterImport.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(false);
+    });
+
+    it("8.2 sanitizes invalid themeSettings / notificationSettings and ignores invalid types without overwriting valid rows", async () => {
+      harness.setBearerToken(token1);
+
+      // Seed valid settings first
+      await harness.post("/api/sync/push", {
+        sharedSettings: {
+          themeSettings: {
+            family: "default",
+            mode: "light",
+            presetId: "bad-preset",
+            customPalettes: {
+              dark: {
+                primary: "#00f5d4",
+                background: "rgba(0,0,0,0.4)", // alpha rejected on opaque token
+                overlay: "rgba(5,2,10,0.88)", // alpha allowed
+              },
+              light: { primary: "#047857" },
+            },
+          },
+          notificationSettings: {
+            enabled: false,
+            episodeCheckIntervalMinutes: 9999,
+            updateCheckIntervalMinutes: 10080,
+          },
+          confirmSingleEpisodeDownload: true,
+        },
+      });
+
+      // Push corrupt/non-object/non-boolean values -> must NOT 500 or clobber existing valid rows
+      const corruptRes = await harness.post<{ ok: boolean }>("/api/sync/push", {
+        sharedSettings: {
+          themeSettings: "invalid-string",
+          notificationSettings: null,
+          confirmSingleEpisodeDownload: "true",
+        },
+      });
+      expect(corruptRes.status).toBe(200);
+
+      const pullRes = await harness.get<{ deltas: { sharedSettings: Record<string, any> } }>(
+        "/api/sync/pull?since=0"
+      );
+      expect(pullRes.status).toBe(200);
+      expect(pullRes.body.deltas.sharedSettings.themeSettings).toEqual({
+        family: "oled",
+        mode: "light",
+        presetId: null,
+        modes: { oled: "light", pikachu: "dark", orchid: "dark", rainbow: "dark", custom: "dark" },
+        customPalettes: {
+          dark: {
+            primary: "#00F5D4",
+            overlay: "rgba(5, 2, 10, 0.88)",
+          },
+          light: { primary: "#047857" },
+        },
+      });
+      expect(pullRes.body.deltas.sharedSettings.notificationSettings).toEqual({
+        enabled: false,
+        episodesEnabled: true,
+        includeFavorites: false,
+        episodeCheckIntervalMinutes: 60,
+        updatesEnabled: true,
+        updateCheckIntervalMinutes: 10080,
+      });
+      expect(pullRes.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(true);
+    });
+  });
 });

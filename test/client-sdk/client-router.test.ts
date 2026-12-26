@@ -101,7 +101,10 @@ describe('Client Web Console Router (Reload Persistence)', () => {
 
     const settingsSections: Exclude<SettingsSection, 'hub'>[] = [
       'appearance',
+      'themes',
       'player',
+      'notifications',
+      'downloads',
       'source',
       'retention',
       'database',
@@ -124,6 +127,27 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       libraryTab: 'continue_watching',
       settingsSection: 'appearance',
       canonicalPath: '/settings/appearance',
+    });
+    expect(parseAppRoute('/SETTINGS/TEMI/')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'themes',
+      canonicalPath: '/settings/themes',
+    });
+    expect(parseAppRoute('/settings/notifiche')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'notifications',
+      canonicalPath: '/settings/notifications',
+    });
+    expect(parseAppRoute('/settings/download')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'downloads',
+      canonicalPath: '/settings/downloads',
     });
     expect(parseAppRoute('/settings/manutenzione')).toEqual({
       kind: 'dashboard',
@@ -176,7 +200,10 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       parseAppRoute('/mal'),
       parseAppRoute('/settings'),
       parseAppRoute('/settings/appearance'),
+      parseAppRoute('/settings/themes'),
       parseAppRoute('/settings/player'),
+      parseAppRoute('/settings/notifications'),
+      parseAppRoute('/settings/downloads'),
       parseAppRoute('/settings/source'),
       parseAppRoute('/settings/retention'),
       parseAppRoute('/settings/database'),

@@ -158,6 +158,9 @@ describe('Web Console Helpers & Contrast Utilities', () => {
         enableRecap: true,
         buttonDuration: 0,
       },
+      themeSettings: DEFAULT_PROFILE_SYNC_SETTINGS.themeSettings,
+      notificationSettings: DEFAULT_PROFILE_SYNC_SETTINGS.notificationSettings,
+      confirmSingleEpisodeDownload: false,
     });
 
     expect(buildSourceTldPatch('.AC')).toEqual({ tld: 'ac', customDomain: '' });

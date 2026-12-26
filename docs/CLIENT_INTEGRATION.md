@@ -61,8 +61,80 @@ KuroTV stores data collections under dedicated keys defined in `StorageKeys` (`a
 
 Each key inside `sharedSettings` is stored per-profile in `shared_settings (profile_id, key, value_json, updated_at, server_updated_at)` as serialized JSON (`JSON.stringify(value)` on push, `JSON.parse(value_json)` on pull):
 
-- **Synced keys**: `aniSkipSettings` (`AniSkipSettings`), `endingThresholdSeconds`, `preferredQuality`, `autoplayNext`, `defaultServer`, `tld`, `customDomain`, `historyRetentionDays`, `searchHistoryRetentionDays`, `playerTapDelayMs` (`0 | 100 | 150 | 200 | 250`, default `200`, representing the OSD opening delay in milliseconds on lateral player double-tap skip zones in `KuroTV_M`; `0` means `OFF` / immediate OSD and must always be preserved cleanly despite being falsy in JS), and `malSettings` (`MalSyncSettings`: `autoSyncMode`, `autoSyncOnComplete`, `watchingThresholdEnabled`, `watchingThresholdEpisodes`, `audioPreference`).
-- **Device-local only (never synced)**: `player.brightness` and `navBarMode` stay strictly local in client MMKV because hardware display brightness and system navbar preferences vary per physical device.
+- **Synced keys**:
+  - `aniSkipSettings` (`AniSkipSettings`)
+  - `endingThresholdSeconds` (`90 | 60 | 30 | 0`)
+  - `preferredQuality` (`auto | 1080p | 720p | 480p | 360p`)
+  - `autoplayNext` (`boolean`)
+  - `defaultServer` (`string`)
+  - `tld` / `customDomain` (`string`)
+  - `historyRetentionDays` / `searchHistoryRetentionDays` (`-1 | 0 | 30 | 60 | 90 | 180`)
+  - `playerTapDelayMs` (`0 | 100 | 150 | 200 | 250`, default `200`, representing the OSD opening delay in milliseconds on lateral player double-tap skip zones in `KuroTV_M`; `0` means `OFF` / immediate OSD and must always be preserved cleanly despite being falsy in JS)
+  - `malSettings` (`MalSyncSettings`: `autoSyncMode`, `autoSyncOnComplete`, `watchingThresholdEnabled`, `watchingThresholdEpisodes`, `audioPreference`)
+  - `themeSettings` (`ThemeSettings`, single atomic object per profile — see detailed contract below)
+  - `notificationSettings` (`NotificationSettings` — see detailed contract below)
+  - `confirmSingleEpisodeDownload` (`boolean`, default `false`; preserves `false` explicitly and defaults non-boolean inputs to `false`)
+- **Device-local only (never synced / rejected by server & backup import)**:
+  - `player.brightness` (hardware display brightness)
+  - `navBarMode` (system navigation bar style)
+  - `customDirectoryUri` (local Android SAF folder URI)
+  - `wifiOnly` (per-device mobile/Wi-Fi network preference)
+  - `NOTIFICATION_STATE` (local notification runtime history: `lastEpisodeCheckAt`, `lastUpdateCheckAt`, `notifiedEpisodes`, `lastNotifiedUpdateVersionCode`, check summaries, plus OS permissions and `batteryPromptSilenced`)
+
+#### `sharedSettings.themeSettings` Contract (Themes, 12 Curated Presets & Custom JSON)
+
+```ts
+export type AppThemeFamily = "oled" | "pikachu" | "orchid" | "rainbow" | "custom";
+export type AppThemeMode = "dark" | "light";
+
+export interface ThemeSettings {
+  family: AppThemeFamily;           // legacy alias 'default' normalizes to 'oled'
+  mode: AppThemeMode;               // forced to preset.mode whenever a valid presetId is active
+  presetId: string | null;          // one of the 12 whitelisted IDs or null (always null when family === 'custom')
+  modes: Record<AppThemeFamily, AppThemeMode>; // last selected mode per family
+  customPalettes: {
+    dark: Partial<ThemeColors>;
+    light: Partial<ThemeColors>;
+  };
+}
+```
+
+- **Whitelisted `presetId` values (12 curated presets)**:
+  - Dual-mode pairs (2 pairs / 4 IDs): `nord-dark` ↔ `nord-light`, `emerald` ↔ `mint-daylight`.
+  - Dark-only (6 IDs): `tokyo-night`, `catppuccin-mocha`, `cyberpunk`, `dracula`, `gruvbox`, `sunset-amber`.
+  - Light-only (2 IDs): `paper-warm`, `sakura-light`.
+  - Any unknown `presetId` is normalized to `null`. When a valid preset is active, `family` resolves to `'oled'` (unless `'custom'`, which forces `presetId: null`) and `mode` is locked to `preset.mode` so single-mode presets never fall back to base `oled`.
+- **19 `ThemeColors` tokens** (4 groups, sanitized via `sanitizeCustomThemeColors`):
+  - `accent` (6): `primary`, `primaryHover`, `accent`, `focusRing`, `focusCard`, `focusGlow` (**`allowAlpha: true`**).
+  - `surfaces` (5): `background`, `card`, `surface`, `surfaceSubtle`, `overlay` (**`allowAlpha: true`**).
+  - `textBorder` (5): `text`, `textSecondary`, `textMuted`, `border`, `borderActive`.
+  - `semantic` (3): `success`, `warning`, `error`.
+  - Opaque tokens (all 17 except `focusGlow` and `overlay`) reject any color with `alpha < 1` and normalize to uppercase `#RRGGBB`. Alpha-enabled tokens accept `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`, `rgb(...)`, `rgba(...)`, and `'transparent'`.
+- **JSON Import/Export format (compatible across `KuroTV_M`, `KuroTV_D`, and `KuroTV_S`)**:
+  - Single-mode envelope: `{ "version": 1, "mode": "dark" | "light", "colors": { ... } }`.
+  - Flat token map: `{ "primary": "#7AA2F7", "background": "#0A0E17", ... }`.
+  - Dual-mode envelope: `{ "version": 1, "customPalettes": { "dark": { ... }, "light": { ... } } }`.
+- **Merge behavior (`mergeLocalAndRemote()`)**: partial updates inside `customPalettes` (e.g. updating only `light` when `dark` is omitted) preserve the untouched local mode palette, while explicit empty objects (e.g. `customPalettes: { dark: {} }`) propagate resets. Partial `modes` objects merge per-family cleanly.
+
+#### `sharedSettings.notificationSettings` Contract
+
+```ts
+export type EpisodeCheckIntervalMinutes = 15 | 30 | 60 | 180 | 360 | 720 | 1440;
+export type UpdateCheckIntervalMinutes = 60 | 360 | 720 | 1440 | 4320 | 10080;
+
+export interface NotificationSettings {
+  enabled: boolean;                                          // default true
+  episodesEnabled: boolean;                                  // default true
+  includeFavorites: boolean;                                 // default false
+  episodeCheckIntervalMinutes: EpisodeCheckIntervalMinutes;  // default 60
+  updatesEnabled: boolean;                                   // default true
+  updateCheckIntervalMinutes: UpdateCheckIntervalMinutes;    // default 720
+}
+```
+
+- Booleans `false` are strictly preserved on push, pull, merge, and backup import (never coerced to defaults).
+- Invalid or out-of-whitelist interval numbers normalize to their respective defaults (`60` for episodes, `720` for updates).
+- `NOTIFICATION_STATE`, OS notification permissions, and `batteryPromptSilenced` stay strictly local on each client device.
 
 ### Tombstone Mapping
 
