@@ -3,13 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "dev": "vite dev",
-    "build": "npm run build --workspace=packages/sync-client && vite build",
-    "build:client": "npm run build --workspace=packages/sync-client && vite build --config vite.client.config.ts",
+    "build": "vite build",
+    "build:client": "vite build --config vite.client.config.ts",
     "build:server": "vite build --config vite.server.config.ts",
     "build:docker": "npm run build:client && npm run build:server",
     "start:docker": "node dist/server/index.mjs",
@@ -17,11 +14,12 @@
     "test": "vitest run",
     "test:workers": "vitest run --project workers",
     "test:client": "vitest run --project client-sdk",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit && npm run typecheck --workspace=packages/sync-client",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@kurotv/common": "git+https://github.com/G4s01/KuroTV_C.git#main",
     "hono": "^4.13.18",
     "qrcode": "^1.5.4"
   },

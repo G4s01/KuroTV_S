@@ -1,13 +1,15 @@
 import {
   DEFAULT_CONFIRM_SINGLE_EPISODE_DOWNLOAD,
   DEFAULT_NOTIFICATION_SETTINGS,
-  createDefaultThemeSettings,
   normalizeConfirmSingleEpisodeDownload,
   normalizeNotificationSettings,
-  normalizeThemeSettings,
   type NotificationSettings,
+} from '@kurotv/common/sync';
+import {
+  createDefaultThemeSettings,
+  normalizeThemeSettings,
   type ThemeSettings,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 
 export type AniSkipMode = 'manual' | 'auto' | 'disabled';
 

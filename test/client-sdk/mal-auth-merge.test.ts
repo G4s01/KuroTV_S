@@ -4,7 +4,7 @@ import {
   type LocalStorageState,
   type RemotePullResponse,
   type MalAuthSyncRecord,
-} from "@kurosync/sync-client";
+} from "@kurotv/common/sync";
 
 const BASE_MAL_AUTH: MalAuthSyncRecord = {
   profileId: "prof-1",

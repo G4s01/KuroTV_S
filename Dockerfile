@@ -3,12 +3,12 @@ ARG NODE_BASE_IMAGE=node:24-alpine
 FROM ${NODE_BASE_IMAGE} AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-COPY packages/sync-client/package.json ./packages/sync-client/package.json
+RUN apk add --no-cache git
+
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
 COPY tsconfig.json tsconfig.server.json vite.client.config.ts vite.server.config.ts index.html ./
-COPY packages ./packages
 COPY src ./src
 COPY public ./public
 

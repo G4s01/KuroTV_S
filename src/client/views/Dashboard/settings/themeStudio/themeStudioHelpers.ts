@@ -1,16 +1,15 @@
+import { formatIntervalShort, type NotificationSettings } from '@kurotv/common/sync';
 import {
   CUSTOM_THEME_PRESETS,
   THEME_PALETTES,
-  formatIntervalShort,
   getCustomThemePresetById,
   getUserCustomThemeById,
   type AppThemeFamily,
   type AppThemeMode,
   type CustomThemeEntry,
   type CustomThemePreset,
-  type NotificationSettings,
   type ThemeSettings,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 
 export interface UnifiedGalleryItem {
   id: string;

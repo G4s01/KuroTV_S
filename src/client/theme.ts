@@ -5,7 +5,7 @@ import {
   parseColorToRgba,
   rgbToHex,
   type ThemeColors,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 
 /**
  * KuroSync Unified Theme System.

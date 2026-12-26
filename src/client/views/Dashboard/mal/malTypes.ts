@@ -6,7 +6,7 @@ import {
   type MalAutoSyncMode,
   type MalAudioPreference,
   type MalSettings,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/sync';
 
 export {
   normalizeMalSettings,

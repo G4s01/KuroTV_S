@@ -16,7 +16,7 @@ import {
   type ThemeColors,
   type ThemeTokenGroupId,
   type ThemeTokenKey,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 import { FONT_MONO, commonStyles, oledTheme } from '../../../../theme';
 import { Card } from '../../../../components/Card';
 import { Button } from '../../../../components/Button';

@@ -4,7 +4,7 @@ import {
   serializeThemePaletteJson,
   type AppThemeMode,
   type ThemeColors,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 import { FONT_MONO, oledTheme } from '../../../../theme';
 import { Modal } from '../../../../components/Modal';
 import { Button } from '../../../../components/Button';

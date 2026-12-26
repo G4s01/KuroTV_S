@@ -19,12 +19,7 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "resolveJsonModule": true,
-    "paths": {
-      "@kurosync/sync-client": [
-        "./packages/sync-client/src/index.ts"
-      ]
-    }
+    "resolveJsonModule": true
   },
   "include": [
     "src/**/*",
@@ -37,6 +32,7 @@
     "node_modules",
     "dist",
     "_reference",
+    "_KuroTV_C_ref",
     "src/server",
     "test/server",
     "vite.client.config.ts",

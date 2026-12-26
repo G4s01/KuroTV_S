@@ -28,7 +28,7 @@ import type {
   ContinueWatchingItem,
   WatchProgressItem,
   WatchHistoryItem,
-} from "@kurosync/sync-client";
+} from "@kurotv/common/sync";
 
 describe("Tier 2: Delta Sync Boundary & Corner Cases", () => {
   let harness: TestHarness;

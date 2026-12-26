@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { normalizeConfirmSingleEpisodeDownload } from '@kurosync/sync-client';
+import { normalizeConfirmSingleEpisodeDownload } from '@kurotv/common/sync';
 import { FONT_MONO, oledTheme } from '../../../theme';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';

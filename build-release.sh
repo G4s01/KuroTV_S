@@ -53,6 +53,7 @@ cd "${ROOT_DIR}"
 # ── Defaults & CLI Args ──────────────────────────────────────────────────────
 COMMIT_MESSAGE=""
 SKIP_CHECKS=false
+SKIP_COMMON_UPDATE=false
 DO_PUSH=true
 DO_DEPLOY=false
 DO_DOCKER_BUILD=false
@@ -61,6 +62,10 @@ RELEASE_TAG=""
 DRY_RUN=false
 AUTO_YES=false
 
+KUROTV_COMMON_REPO_URL="${KUROTV_COMMON_REPO_URL:-https://github.com/G4s01/KuroTV_C.git}"
+KUROTV_COMMON_BRANCH="${KUROTV_COMMON_BRANCH:-main}"
+KUROTV_COMMON_SPEC="${KUROTV_COMMON_SPEC:-git+${KUROTV_COMMON_REPO_URL}#${KUROTV_COMMON_BRANCH}}"
+
 usage() {
   cat <<EOF
 ${BOLD}Uso:${NC} ./build-release.sh [opzioni]
@@ -68,6 +73,7 @@ ${BOLD}Uso:${NC} ./build-release.sh [opzioni]
 ${BOLD}Opzioni:${NC}
   -m, --message <msg>    Messaggio di commit (se omesso viene richiesto interattivamente)
   --skip-checks          Salta typecheck, build, build:docker e test
+  --skip-common-update   Salta la sincronizzazione automatica di @kurotv/common (${KUROTV_COMMON_BRANCH})
   --no-push              Crea il commit locale (e eventuale tag locale) senza push verso GitHub
   --deploy               Esegue 'npm run deploy' dopo il push (migrazioni D1 remote + deploy Worker)
   --docker               Esegue anche la build locale dell'immagine Docker prima del rilascio
@@ -91,6 +97,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --skip-checks)
       SKIP_CHECKS=true
+      shift
+      ;;
+    --skip-common-update)
+      SKIP_COMMON_UPDATE=true
       shift
       ;;
     --no-push)
@@ -176,6 +186,141 @@ confirm_or_exit() {
   esac
 }
 
+read_locked_common_info() {
+  node -e '
+    const fs = require("fs");
+    if (!fs.existsSync("package-lock.json")) {
+      console.log("");
+      process.exit(0);
+    }
+    const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+    const resolved = lock?.packages?.["node_modules/@kurotv/common"]?.resolved || "";
+    console.log(resolved);
+  '
+}
+
+extract_sha_from_resolved() {
+  local resolved="$1"
+  if [[ "${resolved}" =~ \#([0-9a-fA-F]{40})$ ]]; then
+    echo "${BASH_REMATCH[1],,}"
+  else
+    echo ""
+  fi
+}
+
+check_common_dist_exists() {
+  [[ -f "node_modules/@kurotv/common/dist/themes/index.js" ]] &&
+    [[ -f "node_modules/@kurotv/common/dist/sync/index.js" ]]
+}
+
+npm_supports_allow_git() {
+  local npm_version npm_major
+  npm_version="$(npm -v 2>/dev/null || echo "0.0.0")"
+  npm_major="${npm_version%%.*}"
+  [[ "${npm_major}" =~ ^[0-9]+$ ]] && [[ "${npm_major}" -ge 12 ]]
+}
+
+restore_common_symbolic_spec() {
+  node -e '
+    const fs = require("fs");
+    const spec = process.argv[1];
+    const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+    pkg.dependencies = pkg.dependencies || {};
+    pkg.dependencies["@kurotv/common"] = spec;
+    fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+
+    const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+    if (lock.packages && lock.packages[""]) {
+      lock.packages[""].dependencies = lock.packages[""].dependencies || {};
+      lock.packages[""].dependencies["@kurotv/common"] = spec;
+    }
+    fs.writeFileSync("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+  ' "${KUROTV_COMMON_SPEC}"
+}
+
+sync_kurotv_common() {
+  if [[ "${SKIP_COMMON_UPDATE}" == "true" ]]; then
+    log_warn "Aggiornamento @kurotv/common saltato (--skip-common-update)."
+    return 0
+  fi
+
+  log_step "Verifica aggiornamento @kurotv/common (${KUROTV_COMMON_BRANCH})"
+
+  local ls_remote_output remote_sha
+  if ! ls_remote_output="$(git ls-remote "${KUROTV_COMMON_REPO_URL}" "refs/heads/${KUROTV_COMMON_BRANCH}" 2>&1)"; then
+    log_err "Impossibile contattare ${KUROTV_COMMON_REPO_URL} (refs/heads/${KUROTV_COMMON_BRANCH}): ${ls_remote_output}"
+    log_err "Usa --skip-common-update solo in emergenza offline."
+    exit 1
+  fi
+
+  remote_sha="$(echo "${ls_remote_output}" | awk 'NR==1 { print tolower($1) }')"
+  if [[ ! "${remote_sha}" =~ ^[0-9a-f]{40}$ ]]; then
+    log_err "SHA remoto non valido ricevuto da ${KUROTV_COMMON_REPO_URL} (refs/heads/${KUROTV_COMMON_BRANCH}): '${remote_sha:-<vuoto>}'."
+    log_err "Usa --skip-common-update solo in emergenza offline."
+    exit 1
+  fi
+
+  local locked_resolved locked_sha dist_ok=false
+  locked_resolved="$(read_locked_common_info)"
+  locked_sha="$(extract_sha_from_resolved "${locked_resolved}")"
+  if check_common_dist_exists; then
+    dist_ok=true
+  fi
+
+  if [[ "${locked_resolved}" == git+https://* ]] && [[ "${locked_sha}" == "${remote_sha}" ]] && [[ "${dist_ok}" == "true" ]]; then
+    log_ok "@kurotv/common già allineato (${remote_sha:0:7})."
+    return 0
+  fi
+
+  local old_label="${locked_sha:0:7}"
+  [[ -z "${old_label}" ]] && old_label="assente"
+  local new_label="${remote_sha:0:7}"
+
+  if [[ "${DRY_RUN}" == "true" ]]; then
+    if [[ "${locked_sha}" == "${remote_sha}" ]] && [[ "${dist_ok}" != "true" ]]; then
+      log_ok "[dry-run] Aggiornerebbe @kurotv/common: ${old_label} → ${new_label} (dist/ mancante)"
+    else
+      log_ok "[dry-run] Aggiornerebbe @kurotv/common: ${old_label} → ${new_label}"
+    fi
+    return 0
+  fi
+
+  local npm_args=(install --no-audit --no-fund)
+  if npm_supports_allow_git; then
+    npm_args+=(--allow-git=root)
+  fi
+
+  log_step "Aggiornamento @kurotv/common: ${old_label} → ${new_label}"
+  npm "${npm_args[@]}" "${KUROTV_COMMON_SPEC}"
+
+  local post_resolved post_sha
+  post_resolved="$(read_locked_common_info)"
+  post_sha="$(extract_sha_from_resolved "${post_resolved}")"
+
+  if [[ "${post_sha}" != "${remote_sha}" ]] || [[ "${post_resolved}" != git+https://* ]]; then
+    log_warn "Lockfile fermo su '${post_sha:-<vuoto>}' (probabile cache npm); forzo installazione di ${new_label}."
+    npm "${npm_args[@]}" "git+${KUROTV_COMMON_REPO_URL}#${remote_sha}"
+    restore_common_symbolic_spec
+    post_resolved="$(read_locked_common_info)"
+    post_sha="$(extract_sha_from_resolved "${post_resolved}")"
+  fi
+
+  if [[ "${post_resolved}" != git+https://* ]]; then
+    log_err "Verifica post-install fallita: resolved '${post_resolved}' non inizia con git+https://."
+    exit 1
+  fi
+  if [[ "${post_sha}" != "${remote_sha}" ]]; then
+    log_err "Verifica post-install fallita: SHA lockfile '${post_sha:-<vuoto>}' diverso da SHA remoto '${remote_sha}'."
+    exit 1
+  fi
+  if ! check_common_dist_exists; then
+    log_err "Verifica post-install fallita: file dist/{themes,sync}/index.js mancanti in node_modules/@kurotv/common."
+    exit 1
+  fi
+
+  log_ok "@kurotv/common aggiornato a ${new_label} (git+https:// verificato)."
+}
+
 run_verification_checks() {
   if [[ "${SKIP_CHECKS}" == "true" ]]; then
     log_warn "Verifiche pre-commit saltate (--skip-checks)."
@@ -247,6 +392,8 @@ if [[ -n "${RELEASE_TAG}" ]] && git rev-parse "${RELEASE_TAG}" >/dev/null 2>&1; 
   log_err "Il tag Git '${RELEASE_TAG}' esiste già."
   exit 1
 fi
+
+sync_kurotv_common
 
 STATUS_OUTPUT="$(git status --porcelain)"
 AHEAD_COUNT=0

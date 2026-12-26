@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, it, expect, beforeEach } from "vitest";
 import app from "../src/worker/index";
 import { ensureSchema, resetSchemaInitCache } from "../src/worker/schema";
-import { KuroSyncClient } from "@kurosync/sync-client";
+import { KuroSyncClient } from "@kurotv/common/sync";
 
 function createFailingBatchDb(db: D1Database, errorMessage: string): D1Database {
   return new Proxy(db, {

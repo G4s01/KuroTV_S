@@ -5,7 +5,7 @@ import {
   getContrastTextColor,
   type ContrastLevel,
   type ThemeColors,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 import { FONT_MONO, oledTheme } from '../../../../theme';
 import { Card } from '../../../../components/Card';
 import {

@@ -31,7 +31,7 @@ import type {
   ContinueWatchingItem,
   WatchProgressItem,
   WatchHistoryItem,
-} from "@kurosync/sync-client";
+} from "@kurotv/common/sync";
 
 describe("Tier 4: Real-World Multi-Device Workflows Suite", () => {
   let harness: TestHarness;

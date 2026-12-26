@@ -5,7 +5,7 @@ import {
   normalizeThemeSettings,
   resolveThemeColors,
   type ThemeSettings,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/themes';
 import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor, useTheme } from './theme';
 import { Navbar } from './components/Navbar';
 import { SetupWizard } from './views/SetupWizard';

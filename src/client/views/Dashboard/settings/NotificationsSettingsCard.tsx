@@ -8,7 +8,7 @@ import {
   type EpisodeCheckIntervalMinutes,
   type NotificationSettings,
   type UpdateCheckIntervalMinutes,
-} from '@kurosync/sync-client';
+} from '@kurotv/common/sync';
 import { FONT_MONO, commonStyles, oledTheme } from '../../../theme';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';

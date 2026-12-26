@@ -24,7 +24,7 @@ import {
   type WatchProgressItem,
   type SearchHistoryItem,
   type AnimeItem,
-} from "@kurosync/sync-client";
+} from "@kurotv/common/sync";
 import {
   FIXTURE_ANIME_1,
   FIXTURE_ANIME_2,

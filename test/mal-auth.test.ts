@@ -8,7 +8,7 @@ import {
   FIXTURE_MAL_AUTH_1,
   FIXTURE_MAL_AUTH_2,
 } from "./helpers/fixtures";
-import type { MalAuthSyncRecord, RemotePullResponse } from "@kurosync/sync-client";
+import type { MalAuthSyncRecord, RemotePullResponse } from "@kurotv/common/sync";
 
 async function sha256Hex(data: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));

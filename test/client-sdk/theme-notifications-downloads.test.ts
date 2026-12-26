@@ -1,8 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  mergeLocalAndRemote,
+  normalizeConfirmSingleEpisodeDownload,
+  normalizeNotificationSettings,
+  type LocalStorageState,
+  type RemotePullResponse,
+} from "@kurotv/common/sync";
+import {
   CUSTOM_THEME_PRESETS,
   CUSTOM_THEME_PRESET_IDS,
-  DEFAULT_NOTIFICATION_SETTINGS,
   THEME_TOKEN_KEYS,
   THEME_TOKEN_META,
   createCustomThemeEntry,
@@ -10,18 +17,14 @@ import {
   getContrastBadge,
   getContrastRatio,
   getContrastTextColor,
-  mergeLocalAndRemote,
-  normalizeConfirmSingleEpisodeDownload,
-  normalizeNotificationSettings,
   normalizeThemeSettings,
   parseThemePaletteJson,
   resolveThemeColors,
   sanitizeCustomThemeColors,
   sanitizeCustomThemes,
   serializeThemePaletteJson,
-  type LocalStorageState,
-  type RemotePullResponse,
-} from "@kurosync/sync-client";
+  type ThemeSettings,
+} from "@kurotv/common/themes";
 
 function makeLocal(sharedSettings: Record<string, any> = {}): LocalStorageState {
   return {
@@ -345,7 +348,7 @@ describe("Client SDK: Theme Presets, Color Utils, Notifications & Downloads", ()
         },
       })
     );
-    expect(resetDark.state.sharedSettings.themeSettings.customPalettes).toEqual({
+    expect((resetDark.state.sharedSettings.themeSettings as ThemeSettings).customPalettes).toEqual({
       dark: {},
       light: { primary: "#047857" },
     });
@@ -390,14 +393,17 @@ describe("Client SDK: Theme Presets, Color Utils, Notifications & Downloads", ()
       makeLocal({ themeSettings: normalized }),
       makeRemote({ themeSettings: { mode: "light", presetId: null } })
     );
-    expect(keepLocalThemes.state.sharedSettings.themeSettings.customThemes).toHaveLength(1);
+    expect(
+      (keepLocalThemes.state.sharedSettings.themeSettings as ThemeSettings).customThemes
+    ).toHaveLength(1);
 
     // Explicit empty customThemes array propagates deletion across devices and clears deleted presetId
     const deletedAll = mergeLocalAndRemote(
       makeLocal({ themeSettings: normalized }),
       makeRemote({ themeSettings: { customThemes: [] } })
     );
-    expect(deletedAll.state.sharedSettings.themeSettings.customThemes).toEqual([]);
-    expect(deletedAll.state.sharedSettings.themeSettings.presetId).toBeNull();
+    const deletedAllTheme = deletedAll.state.sharedSettings.themeSettings as ThemeSettings;
+    expect(deletedAllTheme.customThemes).toEqual([]);
+    expect(deletedAllTheme.presetId).toBeNull();
   });
 });

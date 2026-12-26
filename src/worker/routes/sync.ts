@@ -7,16 +7,14 @@ import {
   normalizeMalSettings,
   normalizeNotificationSettings,
   normalizePlayerTapDelayMs,
-  normalizeThemeSettings,
-} from "../../../packages/sync-client/src/types";
-import type {
-  AnimeItem,
-  ContinueWatchingItem,
-  WatchHistoryItem,
-  WatchProgressItem,
-  SearchHistoryItem,
-  MalAuthSyncRecord,
-} from "@kurosync/sync-client";
+  type AnimeItem,
+  type ContinueWatchingItem,
+  type WatchHistoryItem,
+  type WatchProgressItem,
+  type SearchHistoryItem,
+  type MalAuthSyncRecord,
+} from "@kurotv/common/sync";
+import { normalizeThemeSettings } from "@kurotv/common/themes";
 
 const DEVICE_LOCAL_SETTING_KEYS = new Set(["player.brightness", "navBarMode"]);
 const EXCLUDED_DEVICE_ONLY_SETTING_KEYS = new Set([

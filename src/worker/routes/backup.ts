@@ -6,8 +6,8 @@ import {
   normalizeMalSettings,
   normalizeNotificationSettings,
   normalizePlayerTapDelayMs,
-  normalizeThemeSettings,
-} from "../../../packages/sync-client/src/types";
+} from "@kurotv/common/sync";
+import { normalizeThemeSettings } from "@kurotv/common/themes";
 
 const EXCLUDED_BACKUP_SETTING_KEYS = new Set([
   "player.brightness",

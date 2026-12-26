@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { resolveThemeColors, type ThemeSettings } from '@kurosync/sync-client';
+import { resolveThemeColors, type ThemeSettings } from '@kurotv/common/themes';
 import { oledTheme, FONT_MONO, commonStyles, useTheme } from '../../theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';

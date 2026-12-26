@@ -149,4 +149,4 @@ npm test               # Test suite Vitest (workerd, Node server, client-sdk)
 - [**Guida Integrazione Client**](./docs/CLIENT_INTEGRATION.md) — Mapping MMKV, debounce player, pairing TV, QR Connect e sync `malAuth`
 - [**Architettura & Regole**](./AGENTS.md) — Vincoli D1/SQLite, regole `malAuth` e pipeline operativa
 - [**Migrazioni Database**](./migrations) — Schema SQL incrementale (`0001` → `0004`)
-- [**Client SDK**](./packages/sync-client) — Package `@kurosync/sync-client`
+- [**Client SDK & Temi Condivisi**](https://github.com/G4s01/KuroTV_C) — Package `@kurotv/common` (`@kurotv/common/sync` & `@kurotv/common/themes`)

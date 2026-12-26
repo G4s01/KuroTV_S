@@ -1,10 +1,8 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
-import {
-  DEFAULT_NOTIFICATION_SETTINGS,
-  createDefaultThemeSettings,
-} from '@kurosync/sync-client';
+import { DEFAULT_NOTIFICATION_SETTINGS } from '@kurotv/common/sync';
+import { createDefaultThemeSettings } from '@kurotv/common/themes';
 import {
   PROFILE_THEME_OVERRIDE_KEY,
   ThemeProvider,

@@ -1,6 +1,6 @@
 /**
  * Authentic test fixtures for KuroTV_S E2E testing
- * Conforms to types from KuroTV_M reference client and packages/sync-client
+ * Conforms to types from KuroTV_M reference client and @kurotv/common/sync
  */
 
 import type {
@@ -11,7 +11,7 @@ import type {
   SearchHistoryItem,
   AniSkipSettings,
   MalAuthSyncRecord,
-} from "@kurosync/sync-client";
+} from "@kurotv/common/sync";
 
 export const FIXTURE_ANIME_1: AnimeItem = {
   id: "anime-solo-leveling",

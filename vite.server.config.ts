@@ -9,11 +9,6 @@ const nodeBuiltins = new Set([
 
 export default defineConfig({
   publicDir: false,
-  resolve: {
-    alias: {
-      "@kurosync/sync-client": path.resolve(__dirname, "packages/sync-client/src/index.ts"),
-    },
-  },
   ssr: {
     noExternal: true,
     external: [...nodeBuiltins],
