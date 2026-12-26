@@ -9,7 +9,6 @@ export type LibraryTab =
 
 export type SettingsSection =
   | 'hub'
-  | 'appearance'
   | 'themes'
   | 'player'
   | 'notifications'
@@ -77,7 +76,6 @@ const LIBRARY_SUBTAB_PATHS: Record<LibraryTab, string> = {
 
 const SETTINGS_SECTION_PATHS: Record<SettingsSection, string> = {
   hub: '/settings',
-  appearance: '/settings/appearance',
   themes: '/settings/themes',
   player: '/settings/player',
   notifications: '/settings/notifications',
@@ -382,17 +380,12 @@ export function parseAppRoute(pathname: string, search: string = ''): AppRoute {
     };
   }
 
-  if (lower === '/settings/appearance' || lower === '/settings/aspetto') {
-    return {
-      kind: 'dashboard',
-      tab: 'settings',
-      libraryTab: 'continue_watching',
-      settingsSection: 'appearance',
-      canonicalPath: '/settings/appearance',
-    };
-  }
-
-  if (lower === '/settings/themes' || lower === '/settings/temi') {
+  if (
+    lower === '/settings/appearance' ||
+    lower === '/settings/aspetto' ||
+    lower === '/settings/themes' ||
+    lower === '/settings/temi'
+  ) {
     return {
       kind: 'dashboard',
       tab: 'settings',
@@ -517,7 +510,6 @@ export function getRouteTitle(route: AppRoute): string {
     case 'mal':
       return 'MYANIMELIST — KUROSYNC';
     case 'settings':
-      if (route.settingsSection === 'appearance') return 'ASPETTO — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'themes') return 'TEMI & PALETTE — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'player') return 'PLAYER & ANISKIP — IMPOSTAZIONI — KUROSYNC';
       if (route.settingsSection === 'notifications') return 'NOTIFICHE — IMPOSTAZIONI — KUROSYNC';

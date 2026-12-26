@@ -8,14 +8,14 @@ import {
 } from '@kurosync/sync-client';
 
 /**
- * KuroSync Dual-Theme Design System (Dark & High-Contrast Light) with customizable accents
- * and optional profile-synced custom palette overrides.
+ * KuroSync Unified Theme System.
+ * Uses the exact same 19-token `ThemeColors` model synced across KuroTV Mobile, Desktop & TV.
  * Backed by CSS custom properties (`--ks-*`) declared in `index.html`.
  */
 
 export type ThemeMode = 'dark' | 'light';
 
-export const PROFILE_THEME_SYNC_KEY = 'kurosync-profile-theme-sync';
+export const THEME_STORAGE_KEY = 'kurosync-theme';
 export const PROFILE_THEME_OVERRIDE_KEY = 'kurosync-profile-theme-override';
 
 const PROFILE_OVERRIDE_CSS_KEYS = [
@@ -56,98 +56,6 @@ const PROFILE_OVERRIDE_CSS_KEYS = [
   '--ks-ghost-hover',
   '--ks-badge-neutral-bg',
 ] as const;
-
-export type AccentId =
-  | 'crimson'
-  | 'blue'
-  | 'emerald'
-  | 'purple'
-  | 'amber'
-  | 'pink'
-  | 'cyan';
-
-export interface AccentPreset {
-  id: AccentId;
-  label: string;
-  darkHex: string;
-  lightHex: string;
-  darkInk: '#FFFFFF' | '#09090B';
-  lightInk: '#FFFFFF' | '#09090B';
-}
-
-export const THEME_STORAGE_KEY = 'kurosync-theme';
-export const ACCENT_STORAGE_KEY = 'kurosync-accent';
-export const DEFAULT_ACCENT: AccentId = 'crimson';
-
-export const ACCENT_PRESETS: ReadonlyArray<AccentPreset> = [
-  {
-    id: 'crimson',
-    label: 'ROSSO',
-    darkHex: '#E50914',
-    lightHex: '#C80711',
-    darkInk: '#FFFFFF',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'blue',
-    label: 'BLU',
-    darkHex: '#3B82F6',
-    lightHex: '#1D4ED8',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'emerald',
-    label: 'SMERALDO',
-    darkHex: '#10B981',
-    lightHex: '#047857',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'purple',
-    label: 'VIOLA',
-    darkHex: '#A855F7',
-    lightHex: '#7E22CE',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'amber',
-    label: 'AMBRA',
-    darkHex: '#F59E0B',
-    lightHex: '#B45309',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'pink',
-    label: 'ROSA',
-    darkHex: '#EC4899',
-    lightHex: '#BE185D',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-  {
-    id: 'cyan',
-    label: 'CIANO',
-    darkHex: '#06B6D4',
-    lightHex: '#0E7490',
-    darkInk: '#09090B',
-    lightInk: '#FFFFFF',
-  },
-];
-
-export function isValidAccentId(value: unknown): value is AccentId {
-  return (
-    typeof value === 'string' &&
-    ACCENT_PRESETS.some((preset) => preset.id === value)
-  );
-}
-
-export function getAccentPreset(id: AccentId): AccentPreset {
-  return ACCENT_PRESETS.find((preset) => preset.id === id) || ACCENT_PRESETS[0];
-}
 
 export const FONT_MONO =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
@@ -305,23 +213,6 @@ export function readStoredTheme(): ThemeMode {
   return 'dark';
 }
 
-export function readStoredAccent(): AccentId {
-  if (typeof window === 'undefined') return DEFAULT_ACCENT;
-  try {
-    const val = window.localStorage.getItem(ACCENT_STORAGE_KEY);
-    if (isValidAccentId(val)) {
-      return val;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.dataset.accent;
-    if (isValidAccentId(attr)) return attr;
-  }
-  return DEFAULT_ACCENT;
-}
-
 export function buildCssVarsFromThemeColors(
   colors: ThemeColors,
   mode: ThemeMode
@@ -331,9 +222,16 @@ export function buildCssVarsFromThemeColors(
   const successRgb = parseColorToRgba(colors.success) ?? { r: 16, g: 185, b: 129, a: 1 };
   const warningRgb = parseColorToRgba(colors.warning) ?? { r: 245, g: 158, b: 11, a: 1 };
   const errorRgb = parseColorToRgba(colors.error) ?? { r: 239, g: 68, b: 68, a: 1 };
-  const surfaceRgb = parseColorToRgba(colors.surface) ?? (isLight ? { r: 228, g: 228, b: 231, a: 1 } : { r: 18, g: 18, b: 18, a: 1 });
-  const bgRgb = parseColorToRgba(colors.background) ?? (isLight ? { r: 244, g: 244, b: 245, a: 1 } : { r: 0, g: 0, b: 0, a: 1 });
-  const textRgb = parseColorToRgba(colors.text) ?? (isLight ? { r: 9, g: 9, b: 11, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
+  const surfaceRgb =
+    parseColorToRgba(colors.surface) ??
+    (isLight ? { r: 228, g: 228, b: 231, a: 1 } : { r: 18, g: 18, b: 18, a: 1 });
+  const bgRgb =
+    parseColorToRgba(colors.background) ??
+    (isLight ? { r: 244, g: 244, b: 245, a: 1 } : { r: 0, g: 0, b: 0, a: 1 });
+  const textRgb =
+    parseColorToRgba(colors.text) ??
+    (isLight ? { r: 9, g: 9, b: 11, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
+  const borderRgb = parseColorToRgba(colors.border) ?? surfaceRgb;
 
   const primaryActive = rgbToHex(
     mixRgb(primaryRgb, { r: 0, g: 0, b: 0 }, isLight ? 0.22 : 0.18)
@@ -342,13 +240,15 @@ export function buildCssVarsFromThemeColors(
   const dangerActive = rgbToHex(mixRgb(errorRgb, { r: 0, g: 0, b: 0 }, 0.32));
   const surfaceHover = rgbToHex(mixRgb(surfaceRgb, textRgb, isLight ? 0.08 : 0.1));
   const surfaceActive = rgbToHex(mixRgb(surfaceRgb, textRgb, isLight ? 0.14 : 0.16));
-  const borderStrong = colors.borderActive && colors.border ? rgbToHex(mixRgb(parseColorToRgba(colors.border) ?? surfaceRgb, textRgb, 0.25)) : colors.border;
+  const borderStrong = rgbToHex(mixRgb(borderRgb, textRgb, 0.25));
 
   return {
     '--ks-bg': colors.background,
     '--ks-card': colors.card,
     '--ks-modal-bg': colors.card,
-    '--ks-input-bg': isLight ? colors.card : rgbToHex(mixRgb(bgRgb, { r: 0, g: 0, b: 0 }, 0.25)),
+    '--ks-input-bg': isLight
+      ? colors.card
+      : rgbToHex(mixRgb(bgRgb, { r: 0, g: 0, b: 0 }, 0.25)),
     '--ks-surface': colors.surface,
     '--ks-surface-subtle': colors.surfaceSubtle,
     '--ks-surface-elevated': colors.surface,
@@ -363,19 +263,39 @@ export function buildCssVarsFromThemeColors(
     '--ks-primary': colors.primary,
     '--ks-primary-hover': colors.primaryHover,
     '--ks-primary-active': primaryActive,
-    '--ks-primary-soft': formatRgba({ r: primaryRgb.r, g: primaryRgb.g, b: primaryRgb.b, a: isLight ? 0.14 : 0.18 }),
+    '--ks-primary-soft': formatRgba({
+      r: primaryRgb.r,
+      g: primaryRgb.g,
+      b: primaryRgb.b,
+      a: isLight ? 0.14 : 0.18,
+    }),
     '--ks-primary-glow':
       colors.focusGlow && colors.focusGlow !== 'transparent'
         ? colors.focusGlow
         : formatRgba({ r: primaryRgb.r, g: primaryRgb.g, b: primaryRgb.b, a: 0.12 }),
     '--ks-primary-ink': getContrastTextColor(colors.primary),
     '--ks-success': colors.success,
-    '--ks-success-soft': formatRgba({ r: successRgb.r, g: successRgb.g, b: successRgb.b, a: isLight ? 0.12 : 0.15 }),
+    '--ks-success-soft': formatRgba({
+      r: successRgb.r,
+      g: successRgb.g,
+      b: successRgb.b,
+      a: isLight ? 0.12 : 0.15,
+    }),
     '--ks-success-ink': getContrastTextColor(colors.success),
     '--ks-warning': colors.warning,
-    '--ks-warning-soft': formatRgba({ r: warningRgb.r, g: warningRgb.g, b: warningRgb.b, a: isLight ? 0.12 : 0.15 }),
+    '--ks-warning-soft': formatRgba({
+      r: warningRgb.r,
+      g: warningRgb.g,
+      b: warningRgb.b,
+      a: isLight ? 0.12 : 0.15,
+    }),
     '--ks-error': colors.error,
-    '--ks-error-soft': formatRgba({ r: errorRgb.r, g: errorRgb.g, b: errorRgb.b, a: isLight ? 0.12 : 0.15 }),
+    '--ks-error-soft': formatRgba({
+      r: errorRgb.r,
+      g: errorRgb.g,
+      b: errorRgb.b,
+      a: isLight ? 0.12 : 0.15,
+    }),
     '--ks-danger-hover': dangerHover,
     '--ks-danger-active': dangerActive,
     '--ks-overlay': colors.overlay,
@@ -383,7 +303,12 @@ export function buildCssVarsFromThemeColors(
     '--ks-scrollbar-thumb': borderStrong,
     '--ks-scrollbar-track': colors.background,
     '--ks-ghost-hover': formatRgba({ r: textRgb.r, g: textRgb.g, b: textRgb.b, a: 0.08 }),
-    '--ks-badge-neutral-bg': formatRgba({ r: textRgb.r, g: textRgb.g, b: textRgb.b, a: isLight ? 0.06 : 0.08 }),
+    '--ks-badge-neutral-bg': formatRgba({
+      r: textRgb.r,
+      g: textRgb.g,
+      b: textRgb.b,
+      a: isLight ? 0.06 : 0.08,
+    }),
   };
 }
 
@@ -411,26 +336,14 @@ export function applyProfileThemeVarsToDocument(
   const csMeta = document.querySelector('meta[name="color-scheme"]');
   if (csMeta) csMeta.setAttribute('content', mode);
   const tcMeta = document.querySelector('meta[name="theme-color"]');
-  if (tcMeta) tcMeta.setAttribute('content', vars['--ks-bg'] || (mode === 'light' ? '#F4F4F5' : '#000000'));
-}
-
-export function readStoredProfileThemeSync(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(PROFILE_THEME_SYNC_KEY) === 'true';
-  } catch {
-    return false;
+  if (tcMeta) {
+    tcMeta.setAttribute('content', vars['--ks-bg'] || (mode === 'light' ? '#F4F4F5' : '#000000'));
   }
 }
 
-export function applyThemeToDocument(theme: ThemeMode, accent?: AccentId): void {
+export function applyThemeToDocument(theme: ThemeMode): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
-  if (accent && isValidAccentId(accent)) {
-    document.documentElement.dataset.accent = accent;
-  } else if (!isValidAccentId(document.documentElement.dataset.accent)) {
-    document.documentElement.dataset.accent = DEFAULT_ACCENT;
-  }
   const csMeta = document.querySelector('meta[name="color-scheme"]');
   if (csMeta) csMeta.setAttribute('content', theme);
   const tcMeta = document.querySelector('meta[name="theme-color"]');
@@ -442,12 +355,8 @@ interface ThemeContextValue {
   isDark: boolean;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
-  accent: AccentId;
-  setAccent: (next: AccentId) => void;
-  profileThemeSync: boolean;
-  setProfileThemeSync: (enabled: boolean) => void;
-  applyProfileThemeOverride: (colors: ThemeColors, mode: ThemeMode, persistSync?: boolean) => void;
-  clearProfileThemeOverride: (disableSync?: boolean) => void;
+  applyProfileThemeOverride: (colors: ThemeColors, mode: ThemeMode, persist?: boolean) => void;
+  clearProfileThemeOverride: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -455,128 +364,120 @@ const ThemeContext = createContext<ThemeContextValue>({
   isDark: true,
   setTheme: () => {},
   toggleTheme: () => {},
-  accent: DEFAULT_ACCENT,
-  setAccent: () => {},
-  profileThemeSync: false,
-  setProfileThemeSync: () => {},
   applyProfileThemeOverride: () => {},
   clearProfileThemeOverride: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
-  const [accent, setAccentState] = useState<AccentId>(() => readStoredAccent());
-  const [profileThemeSync, setProfileThemeSyncState] = useState<boolean>(() =>
-    readStoredProfileThemeSync()
-  );
-  const manualOverrideActiveRef = React.useRef(false);
+  const hasProfileOverrideRef = React.useRef<boolean>(false);
 
   useEffect(() => {
-    if (profileThemeSync) {
-      try {
-        const raw = window.localStorage.getItem(PROFILE_THEME_OVERRIDE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
+    try {
+      const raw = window.localStorage.getItem(PROFILE_THEME_OVERRIDE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          (parsed.mode === 'dark' || parsed.mode === 'light') &&
+          parsed.vars &&
+          typeof parsed.vars === 'object'
+        ) {
+          hasProfileOverrideRef.current = true;
+          applyProfileThemeVarsToDocument(parsed.mode, parsed.vars);
+          setThemeState(parsed.mode);
+          return;
+        }
+      }
+    } catch {
+      // Fall back to base theme mode
+    }
+    if (!hasProfileOverrideRef.current) {
+      applyThemeToDocument(theme);
+    }
+    // Only hydrate override once on mount; subsequent mode changes go through callbacks
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+        if (!hasProfileOverrideRef.current) {
+          setThemeState(e.newValue);
+          applyThemeToDocument(e.newValue);
+        }
+      }
+      if (e.key === PROFILE_THEME_OVERRIDE_KEY) {
+        if (!e.newValue) {
+          hasProfileOverrideRef.current = false;
+          clearProfileThemeOverrideFromDocument();
+          const baseMode = readStoredTheme();
+          setThemeState(baseMode);
+          applyThemeToDocument(baseMode);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(e.newValue);
           if (
             parsed &&
             (parsed.mode === 'dark' || parsed.mode === 'light') &&
             parsed.vars &&
             typeof parsed.vars === 'object'
           ) {
+            hasProfileOverrideRef.current = true;
+            setThemeState(parsed.mode);
             applyProfileThemeVarsToDocument(parsed.mode, parsed.vars);
-            return;
           }
+        } catch {
+          // Ignore malformed storage updates
         }
-      } catch {
-        // Fallback to local theme tokens
-      }
-    }
-    if (manualOverrideActiveRef.current) {
-      return;
-    }
-    clearProfileThemeOverrideFromDocument();
-    applyThemeToDocument(theme, accent);
-  }, [theme, accent, profileThemeSync]);
-
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
-        setThemeState(e.newValue);
-      }
-      if (e.key === ACCENT_STORAGE_KEY && isValidAccentId(e.newValue)) {
-        setAccentState(e.newValue);
-      }
-      if (e.key === PROFILE_THEME_SYNC_KEY) {
-        setProfileThemeSyncState(e.newValue === 'true');
       }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const clearProfileThemeOverride = useCallback((disableSync = true) => {
-    manualOverrideActiveRef.current = false;
+  const clearProfileThemeOverride = useCallback(() => {
+    hasProfileOverrideRef.current = false;
     clearProfileThemeOverrideFromDocument();
+    const baseMode = readStoredTheme();
+    setThemeState(baseMode);
+    applyThemeToDocument(baseMode);
     try {
       window.localStorage.removeItem(PROFILE_THEME_OVERRIDE_KEY);
-      if (disableSync) {
-        window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, 'false');
-      }
     } catch {
       // Ignore storage errors
-    }
-    if (disableSync) {
-      setProfileThemeSyncState(false);
     }
   }, []);
 
   const applyProfileThemeOverride = useCallback(
-    (colors: ThemeColors, mode: ThemeMode, persistSync = true) => {
+    (colors: ThemeColors, mode: ThemeMode, persist = true) => {
       const vars = buildCssVarsFromThemeColors(colors, mode);
-      manualOverrideActiveRef.current = !persistSync;
+      hasProfileOverrideRef.current = true;
       applyProfileThemeVarsToDocument(mode, vars);
       setThemeState(mode);
-      if (persistSync) {
-        setProfileThemeSyncState(true);
-      }
-      try {
-        window.localStorage.setItem(
-          PROFILE_THEME_OVERRIDE_KEY,
-          JSON.stringify({ mode, vars })
-        );
-        if (persistSync) {
-          window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, 'true');
+      if (persist) {
+        try {
+          window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+          window.localStorage.setItem(
+            PROFILE_THEME_OVERRIDE_KEY,
+            JSON.stringify({ mode, vars })
+          );
+        } catch {
+          // Still applied in-memory if storage fails
         }
-      } catch {
-        // Still applied in-memory if storage fails
       }
     },
     []
   );
 
-  const setProfileThemeSync = useCallback((enabled: boolean) => {
-    manualOverrideActiveRef.current = false;
-    setProfileThemeSyncState(enabled);
-    try {
-      window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, enabled ? 'true' : 'false');
-    } catch {
-      // Ignore persistence errors
-    }
-    if (!enabled) {
-      clearProfileThemeOverrideFromDocument();
-      applyThemeToDocument(readStoredTheme(), readStoredAccent());
-    }
-  }, []);
-
   const setTheme = useCallback((next: ThemeMode) => {
-    manualOverrideActiveRef.current = false;
+    hasProfileOverrideRef.current = false;
     clearProfileThemeOverrideFromDocument();
-    setProfileThemeSyncState(false);
     setThemeState(next);
     applyThemeToDocument(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
-      window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, 'false');
       window.localStorage.removeItem(PROFILE_THEME_OVERRIDE_KEY);
     } catch {
       // Theme still applies in-memory if persistence is blocked
@@ -584,15 +485,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const toggleTheme = useCallback(() => {
-    manualOverrideActiveRef.current = false;
+    hasProfileOverrideRef.current = false;
     clearProfileThemeOverrideFromDocument();
-    setProfileThemeSyncState(false);
     setThemeState((prev) => {
       const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
       applyThemeToDocument(next);
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, next);
-        window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, 'false');
         window.localStorage.removeItem(PROFILE_THEME_OVERRIDE_KEY);
       } catch {
         // Ignore persistence errors
@@ -601,48 +500,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   }, []);
 
-  const setAccent = useCallback((next: AccentId) => {
-    const normalized = isValidAccentId(next) ? next : DEFAULT_ACCENT;
-    manualOverrideActiveRef.current = false;
-    clearProfileThemeOverrideFromDocument();
-    setProfileThemeSyncState(false);
-    setAccentState(normalized);
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.accent = normalized;
-    }
-    try {
-      window.localStorage.setItem(ACCENT_STORAGE_KEY, normalized);
-      window.localStorage.setItem(PROFILE_THEME_SYNC_KEY, 'false');
-      window.localStorage.removeItem(PROFILE_THEME_OVERRIDE_KEY);
-    } catch {
-      // Accent still applies in-memory if persistence is blocked
-    }
-  }, []);
-
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       isDark: theme === 'dark',
       setTheme,
       toggleTheme,
-      accent,
-      setAccent,
-      profileThemeSync,
-      setProfileThemeSync,
       applyProfileThemeOverride,
       clearProfileThemeOverride,
     }),
-    [
-      theme,
-      setTheme,
-      toggleTheme,
-      accent,
-      setAccent,
-      profileThemeSync,
-      setProfileThemeSync,
-      applyProfileThemeOverride,
-      clearProfileThemeOverride,
-    ]
+    [theme, setTheme, toggleTheme, applyProfileThemeOverride, clearProfileThemeOverride]
   );
 
   return React.createElement(ThemeContext.Provider, { value }, children);

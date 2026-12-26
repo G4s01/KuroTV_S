@@ -58,7 +58,7 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
 
   return (
     <Card
-      style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' }}
       aria-label="ANTEPRIMA LIVE E CONTRASTO WCAG"
     >
       <div
@@ -67,26 +67,26 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '8px',
+          gap: '6px',
         }}
       >
         <span
           style={{
             fontFamily: FONT_MONO,
-            fontSize: '12px',
+            fontSize: '11px',
             fontWeight: 800,
             color: oledTheme.colors.text,
             letterSpacing: '0.05em',
           }}
         >
-          ANTEPRIMA LIVE &amp; CONTRASTO WCAG
+          ANTEPRIMA LIVE (FISSA)
         </span>
         <span
           style={{
             fontFamily: FONT_MONO,
-            fontSize: '11px',
+            fontSize: '10px',
             fontWeight: 700,
-            padding: '2px 8px',
+            padding: '2px 7px',
             borderRadius: '4px',
             border: `1px solid ${colors.borderActive}`,
             backgroundColor: colors.focusCard,
@@ -106,17 +106,18 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: colors.focusGlow && colors.focusGlow !== 'transparent'
-            ? `0 0 18px ${colors.focusGlow}`
-            : undefined,
+          boxShadow:
+            colors.focusGlow && colors.focusGlow !== 'transparent'
+              ? `0 0 16px ${colors.focusGlow}`
+              : undefined,
         }}
       >
         <div
           style={{
-            padding: '14px',
+            padding: '12px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
             backgroundColor: colors.background,
           }}
         >
@@ -126,8 +127,8 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '8px 12px',
-              borderRadius: '8px',
+              padding: '6px 10px',
+              borderRadius: '6px',
               backgroundColor: colors.card,
               border: `1px solid ${colors.border}`,
             }}
@@ -135,33 +136,32 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
             <span
               style={{
                 fontFamily: FONT_MONO,
-                fontSize: '11px',
+                fontSize: '10px',
                 color: colors.textMuted,
               }}
             >
               CERCA ANIME...
             </span>
-            <SearchIcon size={13} color={colors.textMuted} aria-hidden="true" />
+            <SearchIcon size={12} color={colors.textMuted} aria-hidden="true" />
           </div>
 
           {/* Mini Content Row */}
           <div
             style={{
               display: 'flex',
-              gap: '14px',
+              gap: '10px',
               alignItems: 'stretch',
-              flexWrap: 'wrap',
             }}
           >
             {/* Poster */}
             <div
               style={{
-                width: '92px',
-                minHeight: '116px',
-                borderRadius: '8px',
+                width: '74px',
+                minHeight: '94px',
+                borderRadius: '6px',
                 border: `1px solid ${colors.borderActive}`,
                 background: `linear-gradient(135deg, ${colors.surfaceSubtle}, ${colors.card})`,
-                padding: '8px',
+                padding: '6px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -171,21 +171,21 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
               <span
                 style={{
                   alignSelf: 'flex-start',
-                  padding: '2px 5px',
-                  borderRadius: '4px',
+                  padding: '2px 4px',
+                  borderRadius: '3px',
                   backgroundColor: colors.primary,
                   color: primaryContrast,
                   fontFamily: FONT_MONO,
-                  fontSize: '9px',
+                  fontSize: '8px',
                   fontWeight: 800,
                 }}
               >
-                SUB ITA
+                SUB
               </span>
               <span
                 style={{
                   fontFamily: FONT_MONO,
-                  fontSize: '12px',
+                  fontSize: '11px',
                   fontWeight: 800,
                   color: colors.text,
                 }}
@@ -197,11 +197,11 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
             {/* Details */}
             <div
               style={{
-                flex: '1 1 200px',
+                flex: 1,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                gap: '10px',
+                gap: '8px',
                 minWidth: 0,
               }}
             >
@@ -209,9 +209,12 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
                 <div
                   style={{
                     fontFamily: FONT_MONO,
-                    fontSize: '14px',
+                    fontSize: '12px',
                     fontWeight: 800,
                     color: colors.text,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   SCHEDA ANIME
@@ -219,24 +222,24 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
                 <div
                   style={{
                     fontFamily: FONT_MONO,
-                    fontSize: '11px',
+                    fontSize: '10px',
                     color: colors.textSecondary,
-                    marginTop: '2px',
+                    marginTop: '1px',
                   }}
                 >
-                  24 EP · 1080P · FHD
+                  24 EP · 1080P
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
+                    padding: '4px 9px',
+                    borderRadius: '5px',
                     backgroundColor: colors.primary,
                     color: primaryContrast,
                     fontFamily: FONT_MONO,
-                    fontSize: '11px',
+                    fontSize: '10px',
                     fontWeight: 800,
                   }}
                 >
@@ -244,13 +247,13 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
                 </span>
                 <span
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
+                    padding: '4px 9px',
+                    borderRadius: '5px',
                     backgroundColor: colors.surface,
                     border: `1px solid ${colors.border}`,
                     color: colors.text,
                     fontFamily: FONT_MONO,
-                    fontSize: '11px',
+                    fontSize: '10px',
                     fontWeight: 700,
                   }}
                 >
@@ -258,59 +261,59 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
                 </span>
               </div>
 
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '2px 7px',
-                    borderRadius: '4px',
+                    gap: '3px',
+                    padding: '2px 5px',
+                    borderRadius: '3px',
                     border: `1px solid ${colors.success}`,
                     backgroundColor: colors.card,
                     color: colors.success,
                     fontFamily: FONT_MONO,
-                    fontSize: '10px',
+                    fontSize: '9px',
                     fontWeight: 700,
                   }}
                 >
-                  <CheckIcon size={10} color={colors.success} aria-hidden="true" />
+                  <CheckIcon size={9} color={colors.success} aria-hidden="true" />
                   OK
                 </span>
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '2px 7px',
-                    borderRadius: '4px',
+                    gap: '3px',
+                    padding: '2px 5px',
+                    borderRadius: '3px',
                     border: `1px solid ${colors.warning}`,
                     backgroundColor: colors.card,
                     color: colors.warning,
                     fontFamily: FONT_MONO,
-                    fontSize: '10px',
+                    fontSize: '9px',
                     fontWeight: 700,
                   }}
                 >
-                  <AlertTriangleIcon size={10} color={colors.warning} aria-hidden="true" />
+                  <AlertTriangleIcon size={9} color={colors.warning} aria-hidden="true" />
                   WAIT
                 </span>
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '2px 7px',
-                    borderRadius: '4px',
+                    gap: '3px',
+                    padding: '2px 5px',
+                    borderRadius: '3px',
                     border: `1px solid ${colors.error}`,
                     backgroundColor: colors.card,
                     color: colors.error,
                     fontFamily: FONT_MONO,
-                    fontSize: '10px',
+                    fontSize: '9px',
                     fontWeight: 700,
                   }}
                 >
-                  <AlertCircleIcon size={10} color={colors.error} aria-hidden="true" />
+                  <AlertCircleIcon size={9} color={colors.error} aria-hidden="true" />
                   ERR
                 </span>
               </div>
@@ -325,7 +328,7 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-around',
-            padding: '8px 12px',
+            padding: '7px 10px',
             borderTop: `1px solid ${colors.border}`,
             backgroundColor: colors.background,
           }}
@@ -335,42 +338,37 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px 12px',
+              padding: '3px 10px',
               borderRadius: '999px',
               backgroundColor: colors.focusCard,
               border: `1px solid ${colors.borderActive}`,
             }}
           >
-            <FilmIcon size={13} color={colors.primary} aria-hidden="true" />
+            <FilmIcon size={12} color={colors.primary} aria-hidden="true" />
           </span>
-          <HeartIcon size={13} color={colors.textMuted} aria-hidden="true" />
-          <ClockIcon size={13} color={colors.textMuted} aria-hidden="true" />
-          <UserIcon size={13} color={colors.textMuted} aria-hidden="true" />
-          <SlidersIcon size={13} color={colors.textMuted} aria-hidden="true" />
+          <HeartIcon size={12} color={colors.textMuted} aria-hidden="true" />
+          <ClockIcon size={12} color={colors.textMuted} aria-hidden="true" />
+          <UserIcon size={12} color={colors.textMuted} aria-hidden="true" />
+          <SlidersIcon size={12} color={colors.textMuted} aria-hidden="true" />
         </div>
       </div>
 
       {/* WCAG Contrast Strip */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '8px',
-        }}
-      >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         {contrastItems.map((item) => {
           const levelColor = getLevelColor(item.badge.level, colors);
           return (
             <div
               key={item.label}
               style={{
-                padding: '8px 10px',
+                padding: '6px 9px',
                 borderRadius: '6px',
                 backgroundColor: colors.card,
                 border: `1px solid ${colors.border}`,
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
               }}
             >
               <span
@@ -387,10 +385,10 @@ export const ThemeLivePreview: React.FC<ThemeLivePreviewProps> = ({
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '5px',
+                  gap: '4px',
                   color: levelColor,
                   fontFamily: FONT_MONO,
-                  fontSize: '12px',
+                  fontSize: '11px',
                   fontWeight: 800,
                 }}
               >

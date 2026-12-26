@@ -6,6 +6,7 @@ import {
   normalizePlayerTapDelayMs,
   normalizeThemeSettings,
   sanitizeCustomThemeColors,
+  sanitizeCustomThemes,
   type AnimeItem,
   type AppThemeFamily,
   type AppThemeMode,
@@ -69,6 +70,11 @@ function mergeThemeSettings(localRaw: unknown, remoteRaw: unknown): ThemeSetting
     }
   }
 
+  const mergedCustomThemes =
+    "customThemes" in remoteObj && remoteObj.customThemes !== undefined
+      ? sanitizeCustomThemes(remoteObj.customThemes)
+      : localNorm.customThemes;
+
   return normalizeThemeSettings({
     family: hasFamily ? remoteObj.family : localNorm.family,
     mode: hasMode ? remoteObj.mode : localNorm.mode,
@@ -79,6 +85,7 @@ function mergeThemeSettings(localRaw: unknown, remoteRaw: unknown): ThemeSetting
       : localNorm.presetId,
     modes: mergedModes,
     customPalettes: mergedPalettes,
+    customThemes: mergedCustomThemes,
   });
 }
 

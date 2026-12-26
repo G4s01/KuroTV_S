@@ -65,6 +65,18 @@ export interface CustomThemePreset {
   colors: ThemeColors;
 }
 
+export interface CustomThemeEntry {
+  id: string;
+  name: string;
+  mode: AppThemeMode;
+  colors: ThemeColors;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const MAX_CUSTOM_THEMES = 24;
+const CUSTOM_THEME_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
 export interface ThemeSettings {
   family: AppThemeFamily;
   mode: AppThemeMode;
@@ -74,6 +86,7 @@ export interface ThemeSettings {
     dark: Partial<ThemeColors>;
     light: Partial<ThemeColors>;
   };
+  customThemes: CustomThemeEntry[];
 }
 
 export const APP_THEME_FAMILIES: readonly AppThemeFamily[] = [
@@ -801,6 +814,139 @@ export const CUSTOM_THEME_PRESETS: readonly CustomThemePreset[] = [
 ];
 
 export const CUSTOM_THEME_PRESET_IDS: readonly string[] = CUSTOM_THEME_PRESETS.map((p) => p.id);
+const CURATED_PRESET_ID_SET = new Set<string>(CUSTOM_THEME_PRESET_IDS);
+
+export function sanitizeCustomThemeName(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/\s+/g, " ").trim().toUpperCase().slice(0, 32);
+}
+
+export function createCustomThemeId(
+  name: string,
+  now = Date.now(),
+  suffix?: string
+): string {
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "tema";
+  const tail = (
+    suffix ??
+    `${Math.max(0, Math.floor(now)).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  )
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 16);
+  const candidate = `user-${slug}-${tail || "1"}`.slice(0, 64);
+  return CUSTOM_THEME_ID_REGEX.test(candidate) && !CURATED_PRESET_ID_SET.has(candidate)
+    ? candidate
+    : `user-tema-${Math.max(0, Math.floor(now)).toString(36)}`;
+}
+
+export function createCustomThemeEntry(input: {
+  name: string;
+  mode: AppThemeMode;
+  colors?: Partial<ThemeColors>;
+  id?: string;
+  createdAt?: number;
+  updatedAt?: number;
+}): CustomThemeEntry {
+  const now = Date.now();
+  const mode: AppThemeMode = input.mode === "light" ? "light" : "dark";
+  const name = sanitizeCustomThemeName(input.name) || "NUOVO TEMA";
+  const base = mode === "light" ? DEFAULT_LIGHT_COLORS : DEFAULT_OLED_COLORS;
+  const sanitizedColors = sanitizeCustomThemeColors(input.colors);
+  const rawId = typeof input.id === "string" ? input.id.trim().toLowerCase() : "";
+  const id =
+    CUSTOM_THEME_ID_REGEX.test(rawId) && !CURATED_PRESET_ID_SET.has(rawId)
+      ? rawId
+      : createCustomThemeId(name, input.createdAt ?? now);
+  const createdAt =
+    typeof input.createdAt === "number" && Number.isFinite(input.createdAt) && input.createdAt > 0
+      ? input.createdAt
+      : now;
+  const updatedAt =
+    typeof input.updatedAt === "number" && Number.isFinite(input.updatedAt) && input.updatedAt > 0
+      ? input.updatedAt
+      : createdAt;
+
+  return {
+    id,
+    name,
+    mode,
+    colors: {
+      ...base,
+      ...sanitizedColors,
+    },
+    createdAt,
+    updatedAt,
+  };
+}
+
+export function getUserCustomThemeById(
+  customThemes: readonly CustomThemeEntry[] | undefined | null,
+  id: string | null | undefined
+): CustomThemeEntry | undefined {
+  if (!id || typeof id !== "string" || !Array.isArray(customThemes)) return undefined;
+  return customThemes.find((entry) => entry.id === id);
+}
+
+/**
+ * Sanitizes an array of user-created themes synced inside `sharedSettings.themeSettings.customThemes`.
+ * - Rejects entries colliding with the 12 curated preset IDs, invalid IDs, or empty names.
+ * - Fills missing/rejected tokens from base mode defaults so every entry is a complete 19-token palette.
+ * - Deduplicates by ID (preferring newer `updatedAt`) and caps at `MAX_CUSTOM_THEMES`.
+ */
+export function sanitizeCustomThemes(raw: unknown): CustomThemeEntry[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const byId = new Map<string, CustomThemeEntry>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const rawId = typeof obj.id === "string" ? obj.id.trim().toLowerCase() : "";
+    if (!CUSTOM_THEME_ID_REGEX.test(rawId) || CURATED_PRESET_ID_SET.has(rawId)) {
+      continue;
+    }
+    const name = sanitizeCustomThemeName(obj.name);
+    if (!name) continue;
+
+    const mode: AppThemeMode = obj.mode === "light" ? "light" : "dark";
+    const base = mode === "light" ? DEFAULT_LIGHT_COLORS : DEFAULT_OLED_COLORS;
+    const sanitizedColors = sanitizeCustomThemeColors(obj.colors);
+    const createdAt =
+      typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) && obj.createdAt >= 0
+        ? obj.createdAt
+        : 0;
+    const updatedAt =
+      typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) && obj.updatedAt >= 0
+        ? obj.updatedAt
+        : createdAt;
+
+    const normalized: CustomThemeEntry = {
+      id: rawId,
+      name,
+      mode,
+      colors: {
+        ...base,
+        ...sanitizedColors,
+      },
+      createdAt,
+      updatedAt,
+    };
+
+    const existing = byId.get(rawId);
+    if (!existing || normalized.updatedAt >= existing.updatedAt) {
+      byId.set(rawId, normalized);
+    }
+  }
+
+  return Array.from(byId.values()).slice(0, MAX_CUSTOM_THEMES);
+}
 
 export const QUICK_SWATCH_COLORS: readonly string[] = [
   "#000000",
@@ -876,6 +1022,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
     dark: {},
     light: {},
   },
+  customThemes: [],
 };
 
 export function createDefaultThemeSettings(): ThemeSettings {
@@ -888,6 +1035,7 @@ export function createDefaultThemeSettings(): ThemeSettings {
       dark: {},
       light: {},
     },
+    customThemes: [],
   };
 }
 
@@ -906,8 +1054,10 @@ function normalizeThemeMode(raw: unknown): AppThemeMode {
 /**
  * Normalizes untrusted `sharedSettings.themeSettings` objects.
  * - Maps legacy family alias `'default'` -> `'oled'`.
- * - Enforces `presetId` whitelist (12 curated presets) and forces `presetId = null` when `family === 'custom'`.
- * - Forces `mode` to match `preset.mode` whenever a valid preset is active so single-mode presets never fall back to `oled`.
+ * - Sanitizes `customThemes` (max 24 complete 19-token user themes).
+ * - Enforces `presetId` whitelist (12 curated presets OR IDs present in `customThemes`)
+ *   and forces `presetId = null` when `family === 'custom'`.
+ * - Forces `mode` to match `preset.mode` / `customTheme.mode` whenever active.
  * - Sanitizes `customPalettes.dark` and `customPalettes.light` strictly through `sanitizeCustomThemeColors`.
  */
 export function normalizeThemeSettings(raw: unknown): ThemeSettings {
@@ -916,14 +1066,21 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
   }
 
   const obj = raw as Record<string, unknown>;
+  const customThemes = sanitizeCustomThemes(obj.customThemes);
   const rawFamily = normalizeThemeFamily(obj.family);
-  const rawPreset =
-    rawFamily === "custom" ? undefined : getCustomThemePresetById(obj.presetId as string);
-  const presetId = rawPreset ? rawPreset.id : null;
-  const family: AppThemeFamily = rawPreset ? "oled" : rawFamily;
+  const rawPresetId = typeof obj.presetId === "string" ? obj.presetId.trim().toLowerCase() : null;
+  const curatedPreset =
+    rawFamily === "custom" ? undefined : getCustomThemePresetById(rawPresetId);
+  const userTheme =
+    rawFamily === "custom" || curatedPreset
+      ? undefined
+      : getUserCustomThemeById(customThemes, rawPresetId);
+  const activePreset = curatedPreset ?? userTheme;
+  const presetId = activePreset ? activePreset.id : null;
+  const family: AppThemeFamily = activePreset ? "oled" : rawFamily;
 
   const requestedMode: AppThemeMode = normalizeThemeMode(obj.mode);
-  const mode: AppThemeMode = rawPreset ? rawPreset.mode : requestedMode;
+  const mode: AppThemeMode = activePreset ? activePreset.mode : requestedMode;
 
   const modes = createDefaultThemeModes();
   const rawModes =
@@ -936,11 +1093,11 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
       modes[key] = rawModes[key] as AppThemeMode;
     } else if (key === "oled" && rawModes && (rawModes.default === "dark" || rawModes.default === "light")) {
       modes.oled = rawModes.default as AppThemeMode;
-    } else if (key === family && !rawPreset) {
+    } else if (key === family && !activePreset) {
       modes[key] = mode;
     }
   }
-  if (!rawPreset) {
+  if (!activePreset) {
     modes[family] = mode;
   }
 
@@ -960,6 +1117,7 @@ export function normalizeThemeSettings(raw: unknown): ThemeSettings {
       dark: sanitizeCustomThemeColors(rawPalettes?.dark),
       light: sanitizeCustomThemeColors(rawPalettes?.light),
     },
+    customThemes,
   };
 }
 
@@ -970,10 +1128,15 @@ export function resolveThemeColors(
   settings: ThemeSettings,
   overrideMode?: AppThemeMode
 ): ThemeColors {
-  const effectivePreset =
-    settings.family === "custom" ? undefined : getCustomThemePresetById(settings.presetId);
-  if (effectivePreset && (!overrideMode || overrideMode === effectivePreset.mode)) {
-    return { ...effectivePreset.colors };
+  if (settings.family !== "custom" && settings.presetId) {
+    const curatedPreset = getCustomThemePresetById(settings.presetId);
+    if (curatedPreset && (!overrideMode || overrideMode === curatedPreset.mode)) {
+      return { ...curatedPreset.colors };
+    }
+    const userTheme = getUserCustomThemeById(settings.customThemes, settings.presetId);
+    if (userTheme && (!overrideMode || overrideMode === userTheme.mode)) {
+      return { ...userTheme.colors };
+    }
   }
 
   const mode: AppThemeMode = overrideMode ?? settings.mode;

@@ -4,15 +4,12 @@ import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-li
 import {
   ThemeProvider,
   THEME_STORAGE_KEY,
-  ACCENT_STORAGE_KEY,
-  DEFAULT_ACCENT,
 } from '../../src/client/theme';
 import { ThemeToggle } from '../../src/client/components/ThemeToggle';
 import { LibraryView } from '../../src/client/views/Dashboard/LibraryView';
 import { SettingsView } from '../../src/client/views/Dashboard/SettingsView';
 import { DevicesView } from '../../src/client/views/Dashboard/DevicesView';
 import { ProfilesView } from '../../src/client/views/Dashboard/ProfilesView';
-import { AppearanceSettingsCard } from '../../src/client/views/Dashboard/settings/AppearanceSettingsCard';
 import { AdminMaintenanceCard } from '../../src/client/views/Dashboard/settings/AdminMaintenanceCard';
 import { MalSyncSettingsCard } from '../../src/client/views/Dashboard/mal/MalSyncSettingsCard';
 import { api } from '../../src/client/api';
@@ -55,7 +52,8 @@ describe('Web Console React UI Components (jsdom)', () => {
   beforeEach(() => {
     ensureLocalStorage().clear();
     document.documentElement.dataset.theme = 'dark';
-    document.documentElement.dataset.accent = DEFAULT_ACCENT;
+    document.documentElement.removeAttribute('data-profile-theme');
+    document.documentElement.removeAttribute('style');
     document.head.innerHTML =
       '<meta name="color-scheme" content="dark" /><meta name="theme-color" content="#000000" />';
   });
@@ -99,34 +97,7 @@ describe('Web Console React UI Components (jsdom)', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
-  it('AppearanceSettingsCard persists theme mode and accent color presets and resets defaults', () => {
-    render(
-      <ThemeProvider>
-        <AppearanceSettingsCard />
-      </ThemeProvider>
-    );
-
-    expect(document.documentElement.dataset.accent).toBe('crimson');
-
-    const blueBtn = screen.getByRole('button', { name: 'SELEZIONA ACCENTO BLU' });
-    fireEvent.click(blueBtn);
-
-    expect(document.documentElement.dataset.accent).toBe('blue');
-    expect(window.localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('blue');
-    expect(blueBtn.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('SCURO · BLU')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'CHIARO' }));
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(screen.getByText('CHIARO · BLU')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'RIPRISTINA PREDEFINITI' }));
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.dataset.accent).toBe('crimson');
-    expect(screen.getByText('SCURO · ROSSO')).toBeTruthy();
-  });
-
-  it('SettingsView organizes settings into a mobile-style hub with navigation to sub-sections', async () => {
+  it('SettingsView organizes unified settings hub without separate web-only ASPETTO section', async () => {
     vi.spyOn(api, 'pullLibrary').mockResolvedValue({
       serverTime: 1000,
       profile: { id: 'prof-1', name: 'Principale' },
@@ -141,6 +112,11 @@ describe('Web Console React UI Components (jsdom)', () => {
           tld: 'so',
           historyRetentionDays: 90,
           searchHistoryRetentionDays: 30,
+          themeSettings: {
+            family: 'oled',
+            mode: 'dark',
+            presetId: 'tokyo-night',
+          },
         },
         searchHistory: [],
         malAuth: null,
@@ -162,18 +138,20 @@ describe('Web Console React UI Components (jsdom)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('1080P · AUTOPLAY ON')).toBeTruthy();
+      expect(screen.getByText('TOKYO NIGHT · DARK')).toBeTruthy();
     });
 
-    expect(screen.getByRole('link', { name: /ASPETTO/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /ASPETTO/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /TEMI & PALETTE/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /PLAYER & ANISKIP/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /SORGENTE ANIMEWORLD/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /PRIVACY & RETENTION/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /DATABASE & MANUTENZIONE/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /SICUREZZA & ACCESSO/i })).toBeTruthy();
 
-    // Open ASPETTO section from hub
-    fireEvent.click(screen.getByRole('link', { name: /ASPETTO/i }));
-    expect(screen.getByText('ASPETTO & ACCENTI TEMA')).toBeTruthy();
+    // Open unified TEMI & PALETTE section from hub
+    fireEvent.click(screen.getByRole('link', { name: /TEMI & PALETTE/i }));
+    expect(screen.getByText('TEMI, PRESET & PALETTE (CONSOLE + DISPOSITIVI)')).toBeTruthy();
 
     // Return to hub
     fireEvent.click(screen.getByRole('link', { name: 'TORNA ALLA HUB IMPOSTAZIONI' }));

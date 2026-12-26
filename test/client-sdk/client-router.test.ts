@@ -99,8 +99,7 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       canonicalPath: '/settings',
     });
 
-    const settingsSections: Exclude<SettingsSection, 'hub'>[] = [
-      'appearance',
+  const settingsSections: Exclude<SettingsSection, 'hub'>[] = [
       'themes',
       'player',
       'notifications',
@@ -121,12 +120,20 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       });
     }
 
+    // Legacy /settings/appearance & /settings/aspetto redirect cleanly to unified /settings/themes
     expect(parseAppRoute('/SETTINGS/ASPETTO/')).toEqual({
       kind: 'dashboard',
       tab: 'settings',
       libraryTab: 'continue_watching',
-      settingsSection: 'appearance',
-      canonicalPath: '/settings/appearance',
+      settingsSection: 'themes',
+      canonicalPath: '/settings/themes',
+    });
+    expect(parseAppRoute('/settings/appearance')).toEqual({
+      kind: 'dashboard',
+      tab: 'settings',
+      libraryTab: 'continue_watching',
+      settingsSection: 'themes',
+      canonicalPath: '/settings/themes',
     });
     expect(parseAppRoute('/SETTINGS/TEMI/')).toEqual({
       kind: 'dashboard',
@@ -199,7 +206,6 @@ describe('Client Web Console Router (Reload Persistence)', () => {
       parseAppRoute('/devices'),
       parseAppRoute('/mal'),
       parseAppRoute('/settings'),
-      parseAppRoute('/settings/appearance'),
       parseAppRoute('/settings/themes'),
       parseAppRoute('/settings/player'),
       parseAppRoute('/settings/notifications'),

@@ -87,17 +87,30 @@ Each key inside `sharedSettings` is stored per-profile in `shared_settings (prof
 export type AppThemeFamily = "oled" | "pikachu" | "orchid" | "rainbow" | "custom";
 export type AppThemeMode = "dark" | "light";
 
+export interface CustomThemeEntry {
+  id: string;          // slug matching /^[a-z0-9][a-z0-9_-]{0,63}$/, never colliding with the 12 curated presets
+  name: string;        // uppercase label, 1..32 chars
+  mode: AppThemeMode;  // 'dark' | 'light'
+  colors: ThemeColors; // full 19 sanitized tokens (missing tokens filled from mode defaults)
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface ThemeSettings {
   family: AppThemeFamily;           // legacy alias 'default' normalizes to 'oled'
-  mode: AppThemeMode;               // forced to preset.mode whenever a valid presetId is active
-  presetId: string | null;          // one of the 12 whitelisted IDs or null (always null when family === 'custom')
+  mode: AppThemeMode;               // forced to preset.mode / customTheme.mode when active
+  presetId: string | null;          // one of the 12 curated preset IDs OR an ID in customThemes, else null (always null when family === 'custom')
   modes: Record<AppThemeFamily, AppThemeMode>; // last selected mode per family
   customPalettes: {
     dark: Partial<ThemeColors>;
     light: Partial<ThemeColors>;
   };
+  customThemes: CustomThemeEntry[]; // user-created additional themes synced across Web/Mobile/Desktop/TV (max 24)
 }
 ```
+
+- **Unified Web Console Theme**: KuroTV_S no longer uses separate browser-only accent presets (`ASPETTO`). The Web Console automatically renders the active profile's `sharedSettings.themeSettings` (cached locally in `kurosync-profile-theme-override` for anti-FOUC).
+- **User-Created Additional Themes (`customThemes`)**: up to **24** named themes created from KuroTV_S (or clients) are stored inside `themeSettings.customThemes` as complete 19-token palettes. When `presetId` matches an entry in `customThemes`, `resolveThemeColors()` resolves that entry directly and locks `mode` to `entry.mode`. Removing a theme from `customThemes` propagates cleanly across devices via `mergeLocalAndRemote()` (when `customThemes` is present in the remote payload, even as `[]`; omitted `customThemes` on partial deltas preserves local entries).
 
 - **Whitelisted `presetId` values (12 curated presets)**:
   - Dual-mode pairs (2 pairs / 4 IDs): `nord-dark` ↔ `nord-light`, `emerald` ↔ `mint-daylight`.

@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor } from './theme';
+import {
+  getCustomThemePresetById,
+  getUserCustomThemeById,
+  normalizeThemeSettings,
+  resolveThemeColors,
+  type ThemeSettings,
+} from '@kurosync/sync-client';
+import { oledTheme, FONT_MONO, commonStyles, getContrastTextColor, useTheme } from './theme';
 import { Navbar } from './components/Navbar';
 import { SetupWizard } from './views/SetupWizard';
 import { MasterLogin } from './views/MasterLogin';
@@ -65,11 +72,13 @@ function readBrowserLocation(): { pathname: string; search: string } {
 }
 
 export const App: React.FC = () => {
+  const { applyProfileThemeOverride, clearProfileThemeOverride } = useTheme();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!api.getToken());
   const [profiles, setProfiles] = useState<ProfileRecord[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(api.getActiveProfileId());
+  const [activeThemeSettings, setActiveThemeSettings] = useState<ThemeSettings | null>(null);
   const [locationState, setLocationState] = useState<{ pathname: string; search: string }>(
     readBrowserLocation
   );
@@ -281,8 +290,91 @@ export const App: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!isAuthenticated || !activeProfileId) return;
+    let cancelled = false;
+    api
+      .pullLibrary(0, activeProfileId)
+      .then((res) => {
+        if (cancelled) return;
+        const normalized = normalizeThemeSettings(res.deltas.sharedSettings?.themeSettings);
+        setActiveThemeSettings(normalized);
+        applyProfileThemeOverride(resolveThemeColors(normalized), normalized.mode, true);
+      })
+      .catch(() => {
+        // Ignore transient sync fetch errors; cached theme override stays active
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, activeProfileId, applyProfileThemeOverride]);
+
+  const activeCuratedPreset =
+    activeThemeSettings && activeThemeSettings.family !== 'custom'
+      ? getCustomThemePresetById(activeThemeSettings.presetId)
+      : undefined;
+  const activeUserTheme =
+    activeThemeSettings && activeThemeSettings.family !== 'custom' && !activeCuratedPreset
+      ? getUserCustomThemeById(activeThemeSettings.customThemes, activeThemeSettings.presetId)
+      : undefined;
+  const isNavbarModeLocked = Boolean(
+    (activeCuratedPreset && !activeCuratedPreset.pairedPresetId) || activeUserTheme
+  );
+  const navbarThemeToggleTitle = isNavbarModeLocked
+    ? `TEMA ${(activeCuratedPreset?.name ?? activeUserTheme?.name ?? '').toUpperCase()} SOLO ${activeThemeSettings?.mode.toUpperCase()}`
+    : undefined;
+
+  const handleToggleProfileThemeMode = useCallback(async () => {
+    if (!activeProfileId || !activeThemeSettings || isNavbarModeLocked) return;
+    const nextMode = activeThemeSettings.mode === 'dark' ? 'light' : 'dark';
+    const nextSettings: ThemeSettings = activeCuratedPreset?.pairedPresetId
+      ? normalizeThemeSettings({
+          ...activeThemeSettings,
+          family: 'oled',
+          mode: nextMode,
+          presetId: activeCuratedPreset.pairedPresetId,
+        })
+      : normalizeThemeSettings({
+          ...activeThemeSettings,
+          mode: nextMode,
+          presetId: null,
+          modes: {
+            ...activeThemeSettings.modes,
+            [activeThemeSettings.family]: nextMode,
+          },
+        });
+
+    setActiveThemeSettings(nextSettings);
+    applyProfileThemeOverride(resolveThemeColors(nextSettings), nextSettings.mode, true);
+    try {
+      await api.pushDelta({
+        profileId: activeProfileId,
+        sharedSettings: { themeSettings: nextSettings },
+      });
+    } catch {
+      // Keep applied locally for responsiveness; user can re-save from TEMI & PALETTE
+    }
+  }, [
+    activeProfileId,
+    activeThemeSettings,
+    activeCuratedPreset,
+    isNavbarModeLocked,
+    applyProfileThemeOverride,
+  ]);
+
+  const handleThemeSettingsUpdated = useCallback(
+    (next: ThemeSettings) => {
+      const normalized = normalizeThemeSettings(next);
+      setActiveThemeSettings(normalized);
+      applyProfileThemeOverride(resolveThemeColors(normalized), normalized.mode, true);
+    },
+    [applyProfileThemeOverride]
+  );
+
   const handleLogout = () => {
     api.logout();
+    clearProfileThemeOverride();
+    setActiveThemeSettings(null);
     setIsAuthenticated(false);
     setProfiles([]);
     setActiveProfileId(null);
@@ -400,6 +492,9 @@ export const App: React.FC = () => {
         onOpenTvPair={() => setIsTvPairModalOpen(true)}
         onLogout={handleLogout}
         onNavigate={(routePath) => navigate(routePath)}
+        onToggleThemeMode={activeThemeSettings ? handleToggleProfileThemeMode : undefined}
+        themeToggleDisabled={isNavbarModeLocked}
+        themeToggleTitle={navbarThemeToggleTitle}
       />
 
       <main
@@ -556,6 +651,7 @@ export const App: React.FC = () => {
             onSelectSection={(section) =>
               navigate(getDashboardTabPath('settings', undefined, section))
             }
+            onThemeSettingsUpdated={handleThemeSettingsUpdated}
           />
         )}
         {activeTab === 'backup' && (

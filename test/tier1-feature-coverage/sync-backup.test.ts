@@ -825,6 +825,16 @@ describe("Tier 1: Backup Export & Import (Feature 16)", () => {
             dark: {},
             light: { primary: "#047857" },
           },
+          customThemes: [
+            {
+              id: "user-ocean-1",
+              name: "ocean slate",
+              mode: "dark",
+              colors: { primary: "#06b6d4", background: "#061019" },
+              createdAt: 1000,
+              updatedAt: 2000,
+            },
+          ],
         },
         confirmSingleEpisodeDownload: false,
       },
@@ -843,6 +853,7 @@ describe("Tier 1: Backup Export & Import (Feature 16)", () => {
         dark: { primary: "#7AA2F7", focusGlow: "rgba(122, 162, 247, 0.25)" },
         light: { overlay: "transparent" },
       },
+      customThemes: [],
     });
     expect(pull1.body.deltas.sharedSettings.notificationSettings).toEqual({
       enabled: false,
@@ -859,6 +870,9 @@ describe("Tier 1: Backup Export & Import (Feature 16)", () => {
     );
     expect(pull2.body.deltas.sharedSettings.themeSettings.family).toBe("custom");
     expect(pull2.body.deltas.sharedSettings.themeSettings.presetId).toBeNull();
+    expect(pull2.body.deltas.sharedSettings.themeSettings.customThemes).toHaveLength(1);
+    expect(pull2.body.deltas.sharedSettings.themeSettings.customThemes[0].name).toBe("OCEAN SLATE");
+    expect(pull2.body.deltas.sharedSettings.themeSettings.customThemes[0].colors.primary).toBe("#06B6D4");
     expect(pull2.body.deltas.sharedSettings.confirmSingleEpisodeDownload).toBe(false);
     expect("notificationSettings" in pull2.body.deltas.sharedSettings).toBe(false);
 

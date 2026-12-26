@@ -5,9 +5,17 @@ import { FONT_MONO, oledTheme, useTheme } from '../theme';
 
 interface ThemeToggleProps {
   variant?: 'compact' | 'segmented';
+  onToggle?: () => void;
+  disabled?: boolean;
+  titleOverride?: string;
 }
 
-export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'compact' }) => {
+export const ThemeToggle: React.FC<ThemeToggleProps> = ({
+  variant = 'compact',
+  onToggle,
+  disabled = false,
+  titleOverride,
+}) => {
   const { theme, setTheme, toggleTheme } = useTheme();
 
   if (variant === 'segmented') {
@@ -78,14 +86,16 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ variant = 'compact' })
     );
   }
 
-  const ariaLabel = theme === 'dark' ? 'PASSA AL TEMA CHIARO' : 'PASSA AL TEMA SCURO';
+  const ariaLabel =
+    titleOverride ?? (theme === 'dark' ? 'PASSA AL TEMA CHIARO' : 'PASSA AL TEMA SCURO');
 
   return (
     <Button
       type="button"
       variant="secondary"
       size="sm"
-      onClick={toggleTheme}
+      disabled={disabled}
+      onClick={onToggle ?? toggleTheme}
       title={ariaLabel}
       aria-label={ariaLabel}
       style={{ padding: '6px 8px' }}

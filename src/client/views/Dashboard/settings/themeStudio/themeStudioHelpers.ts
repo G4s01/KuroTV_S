@@ -3,8 +3,10 @@ import {
   THEME_PALETTES,
   formatIntervalShort,
   getCustomThemePresetById,
+  getUserCustomThemeById,
   type AppThemeFamily,
   type AppThemeMode,
+  type CustomThemeEntry,
   type CustomThemePreset,
   type NotificationSettings,
   type ThemeSettings,
@@ -85,9 +87,13 @@ export function buildUnifiedThemeGallery(): UnifiedGalleryItem[] {
   return [...coreItems, ...dualItems, ...darkSingleItems, ...lightSingleItems];
 }
 
-export function isSingleModePreset(presetId: string | null | undefined): boolean {
-  const preset = getCustomThemePresetById(presetId);
-  return Boolean(preset && !preset.pairedPresetId);
+export function isSingleModePreset(
+  presetId: string | null | undefined,
+  customThemes?: readonly CustomThemeEntry[]
+): boolean {
+  const curated = getCustomThemePresetById(presetId);
+  if (curated) return !curated.pairedPresetId;
+  return Boolean(getUserCustomThemeById(customThemes, presetId));
 }
 
 export function getActivePresetMeta(settings: ThemeSettings): CustomThemePreset | undefined {
@@ -95,11 +101,21 @@ export function getActivePresetMeta(settings: ThemeSettings): CustomThemePreset 
   return getCustomThemePresetById(settings.presetId);
 }
 
+export function getActiveUserCustomTheme(settings: ThemeSettings): CustomThemeEntry | undefined {
+  if (settings.family === 'custom') return undefined;
+  if (getCustomThemePresetById(settings.presetId)) return undefined;
+  return getUserCustomThemeById(settings.customThemes, settings.presetId);
+}
+
 export function formatThemeSettingsSummary(settings: ThemeSettings): string {
   const modeLabel: AppThemeMode = settings.mode;
   const preset = getActivePresetMeta(settings);
   if (preset) {
     return `${preset.name} · ${preset.mode.toUpperCase()}`;
+  }
+  const userTheme = getActiveUserCustomTheme(settings);
+  if (userTheme) {
+    return `${userTheme.name} · ${userTheme.mode.toUpperCase()}`;
   }
   if (settings.family === 'custom') {
     return `CUSTOM · ${modeLabel.toUpperCase()}`;
@@ -141,6 +157,22 @@ export function areThemeSettingsEqual(a: ThemeSettings, b: ThemeSettings): boole
     JSON.stringify(canonicalizePaletteMap(a.customPalettes.dark)) ===
       JSON.stringify(canonicalizePaletteMap(b.customPalettes.dark)) &&
     JSON.stringify(canonicalizePaletteMap(a.customPalettes.light)) ===
-      JSON.stringify(canonicalizePaletteMap(b.customPalettes.light))
+      JSON.stringify(canonicalizePaletteMap(b.customPalettes.light)) &&
+    JSON.stringify(
+      (a.customThemes || []).map((t) => ({
+        id: t.id,
+        name: t.name,
+        mode: t.mode,
+        colors: canonicalizePaletteMap(t.colors as unknown as Record<string, string>),
+      }))
+    ) ===
+      JSON.stringify(
+        (b.customThemes || []).map((t) => ({
+          id: t.id,
+          name: t.name,
+          mode: t.mode,
+          colors: canonicalizePaletteMap(t.colors as unknown as Record<string, string>),
+        }))
+      )
   );
 }

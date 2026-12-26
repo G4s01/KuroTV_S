@@ -28,6 +28,7 @@ import {
   RefreshIcon,
   SparklesIcon,
   SunIcon,
+  TrashIcon,
 } from '../../../../components/Icons';
 import { ThemeJsonModal } from './ThemeJsonModal';
 
@@ -41,6 +42,15 @@ export interface CustomThemeStudioProps {
     dark: Partial<ThemeColors>;
     light: Partial<ThemeColors>;
   };
+  /** Optional metadata when editing a named user-created custom theme entry */
+  editingCustomTheme?: {
+    id: string;
+    name: string;
+    mode: AppThemeMode;
+  } | null;
+  onRenameCustomTheme?: (nextName: string) => void;
+  onRequestDeleteCustomTheme?: () => void;
+  onCloseStudio?: () => void;
   onSetToken: (key: ThemeTokenKey, value: string, targetMode: AppThemeMode) => void;
   onSetPalette: (colors: Partial<ThemeColors>, targetMode: AppThemeMode) => void;
   onImportDual: (palettes: {
@@ -56,6 +66,10 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
   onChangeStudioMode,
   resolvedColors,
   customPalettes,
+  editingCustomTheme = null,
+  onRenameCustomTheme,
+  onRequestDeleteCustomTheme,
+  onCloseStudio,
   onSetToken,
   onSetPalette,
   onImportDual,
@@ -70,7 +84,11 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
   const [hexError, setHexError] = useState<string | null>(null);
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
-  const activeOverrides = customPalettes[studioMode];
+  const isNamedTheme = Boolean(editingCustomTheme);
+  const effectiveMode: AppThemeMode = editingCustomTheme ? editingCustomTheme.mode : studioMode;
+  const activeOverrides = isNamedTheme
+    ? (resolvedColors as Partial<ThemeColors>)
+    : customPalettes[effectiveMode];
   const overriddenKeys = useMemo(
     () => new Set(Object.keys(activeOverrides) as ThemeTokenKey[]),
     [activeOverrides]
@@ -95,7 +113,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
     setHexDraft(selectedValue);
     setHexError(null);
     setEditorNotice(null);
-  }, [selectedValue, selectedMeta.key, studioMode]);
+  }, [selectedValue, selectedMeta.key, effectiveMode]);
 
   const paletteSwatches = useMemo(
     () => [
@@ -127,13 +145,13 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
   };
 
   const handleAutoDerive = () => {
-    const derived = deriveAccentTokens(resolvedColors.primary, studioMode);
+    const derived = deriveAccentTokens(resolvedColors.primary, effectiveMode);
     onSetPalette(
       {
         ...activeOverrides,
         ...derived,
       },
-      studioMode
+      effectiveMode
     );
   };
 
@@ -157,7 +175,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
       allowAlpha: selectedMeta.allowAlpha,
       fallback: selectedValue,
     });
-    onSetToken(selectedMeta.key, normalized, studioMode);
+    onSetToken(selectedMeta.key, normalized, effectiveMode);
   };
 
   const handleColorPickerChange = (opaqueHex: string) => {
@@ -168,10 +186,10 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
       onSetToken(
         selectedMeta.key,
         formatRgba({ r: rgb.r, g: rgb.g, b: rgb.b, a: selectedParsed.a }),
-        studioMode
+        effectiveMode
       );
     } else {
-      onSetToken(selectedMeta.key, opaqueHex.toUpperCase(), studioMode);
+      onSetToken(selectedMeta.key, opaqueHex.toUpperCase(), effectiveMode);
     }
   };
 
@@ -182,7 +200,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
     const rgb = parseColorToRgba(selectedOpaqueHex) ?? { r: 0, g: 0, b: 0, a: 1 };
     const nextValue =
       alpha === 1 ? selectedOpaqueHex : formatRgba({ r: rgb.r, g: rgb.g, b: rgb.b, a: alpha });
-    onSetToken(selectedMeta.key, nextValue, studioMode);
+    onSetToken(selectedMeta.key, nextValue, effectiveMode);
   };
 
   const handleCopyColor = async () => {
@@ -225,7 +243,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: '1 1 280px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h4
               style={{
@@ -236,79 +254,131 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
                 color: oledTheme.colors.text,
               }}
             >
-              STUDIO PERSONALIZZATO
+              {editingCustomTheme ? `MODIFICA: ${editingCustomTheme.name}` : 'STUDIO PERSONALIZZATO'}
             </h4>
-            <div
-              role="group"
-              aria-label="MODALITÀ STUDIO PERSONALIZZATO"
-              style={{ display: 'inline-flex', gap: '6px' }}
-            >
-              <button
-                type="button"
-                aria-pressed={studioMode === 'dark'}
-                onClick={() => onChangeStudioMode('dark')}
+            {editingCustomTheme ? (
+              <span
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
                   padding: '4px 10px',
                   borderRadius: oledTheme.radius.sm,
-                  border: `1px solid ${
-                    studioMode === 'dark'
-                      ? oledTheme.colors.primary
-                      : oledTheme.colors.borderStrong
-                  }`,
-                  backgroundColor:
-                    studioMode === 'dark'
-                      ? oledTheme.colors.primarySoft
-                      : oledTheme.colors.surface,
-                  color:
-                    studioMode === 'dark'
-                      ? oledTheme.colors.text
-                      : oledTheme.colors.textSecondary,
+                  border: `1px solid ${oledTheme.colors.primary}`,
+                  backgroundColor: oledTheme.colors.primarySoft,
+                  color: oledTheme.colors.text,
                   fontFamily: FONT_MONO,
                   fontSize: '10px',
                   fontWeight: 800,
-                  cursor: 'pointer',
                 }}
               >
-                <MoonIcon size={11} aria-hidden="true" />
-                MODIFICA DARK
-              </button>
-              <button
-                type="button"
-                aria-pressed={studioMode === 'light'}
-                onClick={() => onChangeStudioMode('light')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '4px 10px',
-                  borderRadius: oledTheme.radius.sm,
-                  border: `1px solid ${
-                    studioMode === 'light'
-                      ? oledTheme.colors.primary
-                      : oledTheme.colors.borderStrong
-                  }`,
-                  backgroundColor:
-                    studioMode === 'light'
-                      ? oledTheme.colors.primarySoft
-                      : oledTheme.colors.surface,
-                  color:
-                    studioMode === 'light'
-                      ? oledTheme.colors.text
-                      : oledTheme.colors.textSecondary,
-                  fontFamily: FONT_MONO,
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                {editingCustomTheme.mode === 'dark' ? (
+                  <MoonIcon size={11} aria-hidden="true" />
+                ) : (
+                  <SunIcon size={11} aria-hidden="true" />
+                )}
+                {editingCustomTheme.mode.toUpperCase()}
+              </span>
+            ) : (
+              <div
+                role="group"
+                aria-label="MODALITÀ STUDIO PERSONALIZZATO"
+                style={{ display: 'inline-flex', gap: '6px' }}
               >
-                <SunIcon size={11} aria-hidden="true" />
-                MODIFICA LIGHT
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={studioMode === 'dark'}
+                  onClick={() => onChangeStudioMode('dark')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '4px 10px',
+                    borderRadius: oledTheme.radius.sm,
+                    border: `1px solid ${
+                      studioMode === 'dark'
+                        ? oledTheme.colors.primary
+                        : oledTheme.colors.borderStrong
+                    }`,
+                    backgroundColor:
+                      studioMode === 'dark'
+                        ? oledTheme.colors.primarySoft
+                        : oledTheme.colors.surface,
+                    color:
+                      studioMode === 'dark'
+                        ? oledTheme.colors.text
+                        : oledTheme.colors.textSecondary,
+                    fontFamily: FONT_MONO,
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <MoonIcon size={11} aria-hidden="true" />
+                  MODIFICA DARK
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={studioMode === 'light'}
+                  onClick={() => onChangeStudioMode('light')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '4px 10px',
+                    borderRadius: oledTheme.radius.sm,
+                    border: `1px solid ${
+                      studioMode === 'light'
+                        ? oledTheme.colors.primary
+                        : oledTheme.colors.borderStrong
+                    }`,
+                    backgroundColor:
+                      studioMode === 'light'
+                        ? oledTheme.colors.primarySoft
+                        : oledTheme.colors.surface,
+                    color:
+                      studioMode === 'light'
+                        ? oledTheme.colors.text
+                        : oledTheme.colors.textSecondary,
+                    fontFamily: FONT_MONO,
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <SunIcon size={11} aria-hidden="true" />
+                  MODIFICA LIGHT
+                </button>
+              </div>
+            )}
           </div>
+
+          {editingCustomTheme && onRenameCustomTheme && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <label
+                htmlFor="studio-custom-theme-name"
+                style={{ ...commonStyles.label, marginBottom: 0, fontSize: '10px' }}
+              >
+                NOME TEMA:
+              </label>
+              <input
+                id="studio-custom-theme-name"
+                type="text"
+                value={editingCustomTheme.name}
+                onChange={(e) => onRenameCustomTheme(e.target.value)}
+                maxLength={32}
+                placeholder="ES. MIDNIGHT GOLD"
+                style={{
+                  ...commonStyles.input,
+                  width: '220px',
+                  padding: '5px 9px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                }}
+              />
+            </div>
+          )}
+
           <span
             style={{
               fontFamily: FONT_MONO,
@@ -317,7 +387,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
             }}
           >
             {overriddenKeys.size} / {THEME_TOKEN_META.length} TOKEN PERSONALIZZATI · MODALITÀ{' '}
-            {studioMode.toUpperCase()}
+            {effectiveMode.toUpperCase()}
           </span>
         </div>
 
@@ -351,6 +421,22 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
           >
             RESET MODALITÀ
           </Button>
+          {editingCustomTheme && onRequestDeleteCustomTheme && (
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={onRequestDeleteCustomTheme}
+              icon={<TrashIcon size={13} color="currentColor" aria-hidden="true" />}
+            >
+              ELIMINA TEMA
+            </Button>
+          )}
+          {onCloseStudio && (
+            <Button type="button" variant="ghost" size="sm" onClick={onCloseStudio}>
+              CHIUDI STUDIO
+            </Button>
+          )}
         </div>
       </div>
 
@@ -596,7 +682,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
                     type="button"
                     aria-label={`RIPRISTINA ${token.label}`}
                     title={`RIPRISTINA ${token.label}`}
-                    onClick={() => onResetToken(token.key, studioMode)}
+                    onClick={() => onResetToken(token.key, effectiveMode)}
                     style={{
                       padding: '0 10px',
                       borderRadius: oledTheme.radius.sm,
@@ -658,7 +744,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => onResetToken(selectedMeta.key, studioMode)}
+                onClick={() => onResetToken(selectedMeta.key, effectiveMode)}
                 icon={<RefreshIcon size={12} aria-hidden="true" />}
               >
                 RESET
@@ -786,7 +872,7 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
                 </label>
                 <button
                   type="button"
-                  onClick={() => onSetToken(selectedMeta.key, 'transparent', studioMode)}
+                  onClick={() => onSetToken(selectedMeta.key, 'transparent', effectiveMode)}
                   style={{
                     padding: '2px 8px',
                     borderRadius: oledTheme.radius.xs,
@@ -908,12 +994,14 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
       <ThemeJsonModal
         isOpen={isJsonModalOpen}
         onClose={() => setIsJsonModalOpen(false)}
-        studioMode={studioMode}
+        studioMode={effectiveMode}
         activeColors={resolvedColors}
         customPalettes={customPalettes}
         onImportSingle={(sanitized, targetMode) => {
           onSetPalette(sanitized, targetMode);
-          onChangeStudioMode(targetMode);
+          if (!isNamedTheme) {
+            onChangeStudioMode(targetMode);
+          }
         }}
         onImportDual={(palettes) => {
           onImportDual(palettes);
@@ -925,11 +1013,15 @@ export const CustomThemeStudio: React.FC<CustomThemeStudioProps> = ({
         isOpen={showResetConfirm}
         onClose={() => setShowResetConfirm(false)}
         onConfirm={() => {
-          onResetPalette(studioMode);
+          onResetPalette(effectiveMode);
           setShowResetConfirm(false);
         }}
         title="RIPRISTINA TEMA PERSONALIZZATO"
-        message={`VUOI AZZERARE TUTTI I COLORI PERSONALIZZATI DELLA MODALITÀ ${studioMode.toUpperCase()} E TORNARE AI VALORI PREDEFINITI?`}
+        message={
+          editingCustomTheme
+            ? `VUOI RIPRISTINARE TUTTI I 19 COLORI DI "${editingCustomTheme.name}" AI VALORI BASE ${effectiveMode.toUpperCase()}?`
+            : `VUOI AZZERARE TUTTI I COLORI PERSONALIZZATI DELLA MODALITÀ ${effectiveMode.toUpperCase()} E TORNARE AI VALORI PREDEFINITI?`
+        }
         confirmLabel="RIPRISTINA"
         cancelLabel="ANNULLA"
         variant="danger"

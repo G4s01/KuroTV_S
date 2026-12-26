@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { ThemeProvider, DEFAULT_ACCENT } from '../../src/client/theme';
+import { ThemeProvider } from '../../src/client/theme';
 import { ClientConnectView } from '../../src/client/views/ClientConnectView';
 import { api, type ProfileRecord } from '../../src/client/api';
 import * as malOAuth from '../../src/client/malOAuth';
@@ -54,7 +54,8 @@ describe('ClientConnectView (/connect desktop browser login)', () => {
   beforeEach(() => {
     ensureLocalStorage().clear();
     document.documentElement.dataset.theme = 'dark';
-    document.documentElement.dataset.accent = DEFAULT_ACCENT;
+    document.documentElement.removeAttribute('data-profile-theme');
+    document.documentElement.removeAttribute('style');
     originalLocation = window.location;
     assignMock = vi.fn();
     Object.defineProperty(window, 'location', {

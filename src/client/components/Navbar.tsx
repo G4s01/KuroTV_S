@@ -23,6 +23,9 @@ interface NavbarProps {
   onOpenTvPair: () => void;
   onLogout: () => void;
   onNavigate: (route: string) => void;
+  onToggleThemeMode?: () => void;
+  themeToggleDisabled?: boolean;
+  themeToggleTitle?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -34,6 +37,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTvPair,
   onLogout,
   onNavigate,
+  onToggleThemeMode,
+  themeToggleDisabled,
+  themeToggleTitle,
 }) => {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -378,7 +384,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          <ThemeToggle variant="compact" />
+          <ThemeToggle
+            variant="compact"
+            onToggle={onToggleThemeMode}
+            disabled={themeToggleDisabled}
+            titleOverride={themeToggleTitle}
+          />
 
           <Button
             variant="secondary"

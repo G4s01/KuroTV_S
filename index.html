@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it" data-theme="dark" data-accent="crimson">
+<html lang="it" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -9,47 +9,30 @@
     <script>
       (function () {
         var theme = 'dark';
-        var accent = 'crimson';
-        var validAccents = {
-          crimson: true,
-          blue: true,
-          emerald: true,
-          purple: true,
-          amber: true,
-          pink: true,
-          cyan: true
-        };
         try {
           var storedTheme = localStorage.getItem('kurosync-theme');
           if (storedTheme === 'light' || storedTheme === 'dark') {
             theme = storedTheme;
           }
-          var storedAccent = localStorage.getItem('kurosync-accent');
-          if (storedAccent && validAccents[storedAccent]) {
-            accent = storedAccent;
-          }
         } catch (e) {}
         document.documentElement.dataset.theme = theme;
-        document.documentElement.dataset.accent = accent;
         var themeColorHex = theme === 'light' ? '#F4F4F5' : '#000000';
         try {
-          if (localStorage.getItem('kurosync-profile-theme-sync') === 'true') {
-            var rawOverride = localStorage.getItem('kurosync-profile-theme-override');
-            if (rawOverride) {
-              var parsed = JSON.parse(rawOverride);
-              if (parsed && (parsed.mode === 'dark' || parsed.mode === 'light') && parsed.vars && typeof parsed.vars === 'object') {
-                theme = parsed.mode;
-                document.documentElement.dataset.theme = theme;
-                document.documentElement.dataset.profileTheme = 'custom';
-                Object.keys(parsed.vars).forEach(function (k) {
-                  var v = parsed.vars[k];
-                  if (k.indexOf('--ks-') === 0 && typeof v === 'string' && !/[;{}]/.test(v)) {
-                    document.documentElement.style.setProperty(k, v);
-                  }
-                });
-                if (typeof parsed.vars['--ks-bg'] === 'string') {
-                  themeColorHex = parsed.vars['--ks-bg'];
+          var rawOverride = localStorage.getItem('kurosync-profile-theme-override');
+          if (rawOverride) {
+            var parsed = JSON.parse(rawOverride);
+            if (parsed && (parsed.mode === 'dark' || parsed.mode === 'light') && parsed.vars && typeof parsed.vars === 'object') {
+              theme = parsed.mode;
+              document.documentElement.dataset.theme = theme;
+              document.documentElement.dataset.profileTheme = 'custom';
+              Object.keys(parsed.vars).forEach(function (k) {
+                var v = parsed.vars[k];
+                if (k.indexOf('--ks-') === 0 && typeof v === 'string' && !/[;{}]/.test(v)) {
+                  document.documentElement.style.setProperty(k, v);
                 }
+              });
+              if (typeof parsed.vars['--ks-bg'] === 'string') {
+                themeColorHex = parsed.vars['--ks-bg'];
               }
             }
           }
@@ -160,124 +143,6 @@
         accent-color: var(--ks-primary);
       }
 
-      /* Accent Presets — Dark Mode */
-      :root[data-accent="blue"] {
-        --ks-primary: #3B82F6;
-        --ks-primary-hover: #60A5FA;
-        --ks-primary-active: #2563EB;
-        --ks-primary-soft: rgba(59, 130, 246, 0.16);
-        --ks-primary-glow: rgba(59, 130, 246, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #3B82F6;
-      }
-      :root[data-accent="emerald"] {
-        --ks-primary: #10B981;
-        --ks-primary-hover: #34D399;
-        --ks-primary-active: #059669;
-        --ks-primary-soft: rgba(16, 185, 129, 0.16);
-        --ks-primary-glow: rgba(16, 185, 129, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #10B981;
-      }
-      :root[data-accent="purple"] {
-        --ks-primary: #A855F7;
-        --ks-primary-hover: #C084FC;
-        --ks-primary-active: #9333EA;
-        --ks-primary-soft: rgba(168, 85, 247, 0.16);
-        --ks-primary-glow: rgba(168, 85, 247, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #A855F7;
-      }
-      :root[data-accent="amber"] {
-        --ks-primary: #F59E0B;
-        --ks-primary-hover: #FBBF24;
-        --ks-primary-active: #D97706;
-        --ks-primary-soft: rgba(245, 158, 11, 0.16);
-        --ks-primary-glow: rgba(245, 158, 11, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #F59E0B;
-      }
-      :root[data-accent="pink"] {
-        --ks-primary: #EC4899;
-        --ks-primary-hover: #F472B6;
-        --ks-primary-active: #DB2777;
-        --ks-primary-soft: rgba(236, 72, 153, 0.16);
-        --ks-primary-glow: rgba(236, 72, 153, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #EC4899;
-      }
-      :root[data-accent="cyan"] {
-        --ks-primary: #06B6D4;
-        --ks-primary-hover: #22D3EE;
-        --ks-primary-active: #0891B2;
-        --ks-primary-soft: rgba(6, 182, 212, 0.16);
-        --ks-primary-glow: rgba(6, 182, 212, 0.08);
-        --ks-primary-ink: #09090B;
-        --ks-border-active: #06B6D4;
-      }
-
-      /* Accent Presets — Light Mode */
-      :root[data-theme="light"][data-accent="blue"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="blue"] {
-        --ks-primary: #1D4ED8;
-        --ks-primary-hover: #1E40AF;
-        --ks-primary-active: #1E3A8A;
-        --ks-primary-soft: rgba(29, 78, 216, 0.10);
-        --ks-primary-glow: rgba(29, 78, 216, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #1D4ED8;
-      }
-      :root[data-theme="light"][data-accent="emerald"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="emerald"] {
-        --ks-primary: #047857;
-        --ks-primary-hover: #065F46;
-        --ks-primary-active: #064E3B;
-        --ks-primary-soft: rgba(4, 120, 87, 0.10);
-        --ks-primary-glow: rgba(4, 120, 87, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #047857;
-      }
-      :root[data-theme="light"][data-accent="purple"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="purple"] {
-        --ks-primary: #7E22CE;
-        --ks-primary-hover: #6B21A8;
-        --ks-primary-active: #581C87;
-        --ks-primary-soft: rgba(126, 34, 206, 0.10);
-        --ks-primary-glow: rgba(126, 34, 206, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #7E22CE;
-      }
-      :root[data-theme="light"][data-accent="amber"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="amber"] {
-        --ks-primary: #B45309;
-        --ks-primary-hover: #92400E;
-        --ks-primary-active: #78350F;
-        --ks-primary-soft: rgba(180, 83, 9, 0.10);
-        --ks-primary-glow: rgba(180, 83, 9, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #B45309;
-      }
-      :root[data-theme="light"][data-accent="pink"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="pink"] {
-        --ks-primary: #BE185D;
-        --ks-primary-hover: #9D174D;
-        --ks-primary-active: #831843;
-        --ks-primary-soft: rgba(190, 24, 93, 0.10);
-        --ks-primary-glow: rgba(190, 24, 93, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #BE185D;
-      }
-      :root[data-theme="light"][data-accent="cyan"],
-      :root:has(> head > meta[name="color-scheme"][content="light"])[data-accent="cyan"] {
-        --ks-primary: #0E7490;
-        --ks-primary-hover: #155E75;
-        --ks-primary-active: #164E63;
-        --ks-primary-soft: rgba(14, 116, 144, 0.10);
-        --ks-primary-glow: rgba(14, 116, 144, 0.06);
-        --ks-primary-ink: #FFFFFF;
-        --ks-border-active: #0E7490;
-      }
-
       @media (forced-colors: active) {
         :root {
           --ks-bg: Canvas;
@@ -307,7 +172,7 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-        overflow-x: hidden;
+        overflow-x: clip;
         text-transform: uppercase;
         scrollbar-width: thin;
         scrollbar-color: var(--ks-scrollbar-thumb) var(--ks-scrollbar-track);
@@ -412,6 +277,37 @@
       .ks-alpha-slider:focus-visible {
         outline: 2px solid var(--ks-focus-ring);
         outline-offset: 2px;
+      }
+
+      .ks-theme-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 18px;
+        align-items: start;
+      }
+
+      .ks-theme-main-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+      }
+
+      .ks-theme-preview-pane {
+        position: sticky;
+        top: 78px;
+        align-self: start;
+        z-index: 20;
+      }
+
+      @media (max-width: 960px) {
+        .ks-theme-workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .ks-theme-preview-pane {
+          order: -1;
+          top: 66px;
+        }
       }
 
       button:focus-visible,

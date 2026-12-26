@@ -928,6 +928,7 @@ describe("Tier 2: Delta Sync Boundary & Corner Cases", () => {
           },
           light: { primary: "#047857" },
         },
+        customThemes: [],
       });
       expect(pullRes.body.deltas.sharedSettings.notificationSettings).toEqual({
         enabled: false,

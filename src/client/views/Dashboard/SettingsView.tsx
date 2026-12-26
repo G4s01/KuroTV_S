@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { resolveThemeColors } from '@kurosync/sync-client';
-import { oledTheme, FONT_MONO, commonStyles, getAccentPreset, useTheme } from '../../theme';
+import { resolveThemeColors, type ThemeSettings } from '@kurosync/sync-client';
+import { oledTheme, FONT_MONO, commonStyles, useTheme } from '../../theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Badge, type BadgeVariant } from '../../components/Badge';
@@ -30,7 +30,6 @@ import {
   type HistoryRetentionDays,
   type ProfileSyncSettings,
 } from './settings/settingsTypes';
-import { AppearanceSettingsCard } from './settings/AppearanceSettingsCard';
 import { ThemeSyncSettingsCard } from './settings/ThemeSyncSettingsCard';
 import { PlayerSettingsCard } from './settings/PlayerSettingsCard';
 import { NotificationsSettingsCard } from './settings/NotificationsSettingsCard';
@@ -50,6 +49,7 @@ interface SettingsViewProps {
   onSelectProfile: (profileId: string) => void;
   activeSection?: SettingsSection;
   onSelectSection?: (section: SettingsSection) => void;
+  onThemeSettingsUpdated?: (themeSettings: ThemeSettings) => void;
 }
 
 interface HubItemConfig {
@@ -79,16 +79,11 @@ function formatRetentionShort(days: HistoryRetentionDays): string {
 
 const SECTION_META: Record<
   Exclude<SettingsSection, 'hub'>,
-  { title: string; subtitle: string; scope: 'browser' | 'profile' | 'global' }
+  { title: string; subtitle: string; scope: 'profile' | 'global' }
 > = {
-  appearance: {
-    title: 'ASPETTO',
-    subtitle: 'TEMA CONSOLE E COLORE ACCENTO INTERFACCIA.',
-    scope: 'browser',
-  },
   themes: {
     title: 'TEMI & PALETTE',
-    subtitle: 'TEMI CORE, 12 PRESET CURATI E STUDIO CUSTOM JSON SINCRONIZZATI PER PROFILO.',
+    subtitle: 'TEMI CONDIVISI TRA CONSOLE WEB, MOBILE, DESKTOP E TV. CREA, MODIFICA ED ELIMINA TEMI AGGIUNTIVI.',
     scope: 'profile',
   },
   player: {
@@ -134,6 +129,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectProfile,
   activeSection,
   onSelectSection,
+  onThemeSettingsUpdated,
 }) => {
   const [internalSection, setInternalSection] = useState<SettingsSection>('hub');
   const section = activeSection ?? internalSection;
@@ -141,12 +137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [backHovered, setBackHovered] = useState(false);
 
-  const { theme, isDark, accent, profileThemeSync, applyProfileThemeOverride } = useTheme();
-  const profileThemeSyncRef = React.useRef(profileThemeSync);
-  profileThemeSyncRef.current = profileThemeSync;
-  const activePreset = getAccentPreset(accent);
-  const accentSwatchHex = isDark ? activePreset.darkHex : activePreset.lightHex;
-  const themeFormalLabel = theme === 'dark' ? 'SCURO' : 'CHIARO';
+  const { applyProfileThemeOverride } = useTheme();
 
   const targetProfileId = activeProfileId || profiles[0]?.id || null;
   const activeProfile = profiles.find((p) => p.id === targetProfileId);
@@ -172,13 +163,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const res = await api.pullLibrary(0, targetProfileId);
       const parsed = parseSharedSettings(res.deltas.sharedSettings);
       setSettings(parsed);
-      if (profileThemeSyncRef.current && res.deltas.sharedSettings?.themeSettings) {
-        applyProfileThemeOverride(
-          resolveThemeColors(parsed.themeSettings),
-          parsed.themeSettings.mode,
-          true
-        );
-      }
+      applyProfileThemeOverride(
+        resolveThemeColors(parsed.themeSettings),
+        parsed.themeSettings.mode,
+        true
+      );
+      onThemeSettingsUpdated?.(parsed.themeSettings);
     } catch (err: any) {
       setError(
         err?.message
@@ -188,7 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [targetProfileId, applyProfileThemeOverride]);
+  }, [targetProfileId, applyProfileThemeOverride, onThemeSettingsUpdated]);
 
   useEffect(() => {
     loadSettings();
@@ -203,7 +193,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         profileId: targetProfileId,
         sharedSettings: patch,
       });
-      setSettings((prev) => parseSharedSettings({ ...prev, ...patch }));
+      const next = parseSharedSettings({ ...settings, ...patch });
+      setSettings(next);
+      if (patch.themeSettings) {
+        applyProfileThemeOverride(
+          resolveThemeColors(next.themeSettings),
+          next.themeSettings.mode,
+          true
+        );
+        onThemeSettingsUpdated?.(next.themeSettings);
+      }
     } catch (err: any) {
       setError(
         err?.message ? String(err.message).toUpperCase() : 'IMPOSSIBILE SALVARE LE IMPOSTAZIONI.'
@@ -349,9 +348,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   {meta.title}
                 </h2>
-                {meta.scope === 'browser' && (
-                  <Badge variant="default">SOLO QUESTO BROWSER</Badge>
-                )}
                 {meta.scope === 'profile' && activeProfile && (
                   <Badge variant="accent">PROFILO: {activeProfile.name.toUpperCase()}</Badge>
                 )}
@@ -375,7 +371,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {isProfileScoped && errorBanner}
 
-        {section === 'appearance' && <AppearanceSettingsCard />}
         {section === 'themes' && (
           <ThemeSyncSettingsCard settings={settings} saving={saving} onSave={handleSavePatch} />
         )}
@@ -402,24 +397,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const groups: HubGroupConfig[] = [
     {
-      id: 'console',
-      title: 'CONSOLE WEB',
-      scopeBadge: { label: 'SOLO QUESTO BROWSER', variant: 'default' },
-      items: [
-        {
-          id: 'appearance',
-          title: 'ASPETTO',
-          subtitle: 'TEMA SCURO O CHIARO E COLORE ACCENTO INTERFACCIA',
-          summary: `${themeFormalLabel} · ${activePreset.label}`,
-          summaryVariant: 'accent',
-          accentSwatchHex,
-          icon: <PaletteIcon size={17} color={oledTheme.colors.primary} aria-hidden="true" />,
-          iconBg: oledTheme.colors.primarySoft,
-          iconBorder: oledTheme.colors.primary,
-        },
-      ],
-    },
-    {
       id: 'profile',
       title: 'PREFERENZE SINCRONIZZATE',
       scopeBadge: activeProfile
@@ -429,7 +406,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {
           id: 'themes',
           title: 'TEMI & PALETTE',
-          subtitle: 'TEMI CORE, 12 PRESET CURATI E STUDIO CUSTOM JSON DUAL-MODE',
+          subtitle: 'CONSOLE WEB & DISPOSITIVI: TEMI CORE, 12 PRESET, TEMI CUSTOM E STUDIO JSON',
           summary: formatThemeSettingsSummary(settings.themeSettings),
           summaryVariant: 'accent',
           accentSwatchHex: resolveThemeColors(settings.themeSettings).primary,

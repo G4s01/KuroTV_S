@@ -5,6 +5,7 @@ import {
   DEFAULT_NOTIFICATION_SETTINGS,
   THEME_TOKEN_KEYS,
   THEME_TOKEN_META,
+  createCustomThemeEntry,
   deriveAccentTokens,
   getContrastBadge,
   getContrastRatio,
@@ -16,6 +17,7 @@ import {
   parseThemePaletteJson,
   resolveThemeColors,
   sanitizeCustomThemeColors,
+  sanitizeCustomThemes,
   serializeThemePaletteJson,
   type LocalStorageState,
   type RemotePullResponse,
@@ -315,6 +317,7 @@ describe("Client SDK: Theme Presets, Color Utils, Notifications & Downloads", ()
         dark: { primary: "#FF79C6" },
         light: { primary: "#047857" },
       },
+      customThemes: [],
     });
     expect(partialTheme.state.sharedSettings.notificationSettings).toEqual({
       enabled: false,
@@ -346,5 +349,55 @@ describe("Client SDK: Theme Presets, Color Utils, Notifications & Downloads", ()
       dark: {},
       light: { primary: "#047857" },
     });
+  });
+
+  it("sanitizes, activates, resolves, merges, and deletes user-created customThemes cleanly", () => {
+    const entry = createCustomThemeEntry({
+      id: "user-gold-1",
+      name: "  midnight   gold  ",
+      mode: "dark",
+      colors: { primary: "#f59e0b", text: "rgba(255,255,255,0.2)" }, // alpha rejected on opaque token
+      createdAt: 1000,
+      updatedAt: 2000,
+    });
+    expect(entry.name).toBe("MIDNIGHT GOLD");
+    expect(entry.colors.primary).toBe("#F59E0B");
+    expect(entry.colors.text).toBe("#FFFFFF"); // filled from base dark default
+
+    // Curated preset ID collision & invalid entries must be dropped
+    const sanitized = sanitizeCustomThemes([
+      entry,
+      { id: "tokyo-night", name: "FAKE TOKYO", mode: "dark", colors: { primary: "#111111" } },
+      { id: "bad id!", name: "INVALID ID", mode: "dark", colors: { primary: "#222222" } },
+      { id: "user-empty-name", name: "   ", mode: "light", colors: { primary: "#333333" } },
+    ]);
+    expect(sanitized).toHaveLength(1);
+    expect(sanitized[0].id).toBe("user-gold-1");
+
+    // Activating a user-created theme locks mode to entry.mode and resolves its 19 tokens
+    const normalized = normalizeThemeSettings({
+      family: "oled",
+      mode: "light",
+      presetId: "user-gold-1",
+      customThemes: sanitized,
+    });
+    expect(normalized.presetId).toBe("user-gold-1");
+    expect(normalized.mode).toBe("dark");
+    expect(resolveThemeColors(normalized).primary).toBe("#F59E0B");
+
+    // Partial remote update omitting customThemes preserves local entries
+    const keepLocalThemes = mergeLocalAndRemote(
+      makeLocal({ themeSettings: normalized }),
+      makeRemote({ themeSettings: { mode: "light", presetId: null } })
+    );
+    expect(keepLocalThemes.state.sharedSettings.themeSettings.customThemes).toHaveLength(1);
+
+    // Explicit empty customThemes array propagates deletion across devices and clears deleted presetId
+    const deletedAll = mergeLocalAndRemote(
+      makeLocal({ themeSettings: normalized }),
+      makeRemote({ themeSettings: { customThemes: [] } })
+    );
+    expect(deletedAll.state.sharedSettings.themeSettings.customThemes).toEqual([]);
+    expect(deletedAll.state.sharedSettings.themeSettings.presetId).toBeNull();
   });
 });

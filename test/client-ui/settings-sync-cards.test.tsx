@@ -6,8 +6,7 @@ import {
   createDefaultThemeSettings,
 } from '@kurosync/sync-client';
 import {
-  DEFAULT_ACCENT,
-  PROFILE_THEME_SYNC_KEY,
+  PROFILE_THEME_OVERRIDE_KEY,
   ThemeProvider,
 } from '../../src/client/theme';
 import { SettingsView } from '../../src/client/views/Dashboard/SettingsView';
@@ -51,11 +50,10 @@ function ensureLocalStorage(): Storage {
   return memoryStorage;
 }
 
-describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
+describe('Settings Sync Cards UI (Unified Themes, Custom Theme CRUD, Notifications, Downloads)', () => {
   beforeEach(() => {
     ensureLocalStorage().clear();
     document.documentElement.dataset.theme = 'dark';
-    document.documentElement.dataset.accent = DEFAULT_ACCENT;
     document.documentElement.removeAttribute('data-profile-theme');
     document.documentElement.removeAttribute('style');
     document.head.innerHTML =
@@ -68,7 +66,7 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     ensureLocalStorage().clear();
   });
 
-  it('ThemeSyncSettingsCard renders 14 gallery cards + custom card, locks single-mode presets, and toggles dual-mode pairs', async () => {
+  it('ThemeSyncSettingsCard shows sticky live preview always, hides studio until customizing, locks single-mode presets, and applies live theme to KuroSync console', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
 
     render(
@@ -85,12 +83,20 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     expect(within(gallery).getAllByRole('button')).toHaveLength(14);
     expect(screen.getByTestId('theme-card-custom')).toBeTruthy();
 
-    // Select single-mode light preset 'paper-warm' -> locks mode toggle to SOLO LIGHT without falling back to oled
+    // Sticky preview is always visible; studio is hidden until customizing
+    expect(screen.getByRole('complementary', { name: 'ANTEPRIMA TEMA FISSA' })).toBeTruthy();
+    expect(screen.getByText('ANTEPRIMA LIVE (FISSA)')).toBeTruthy();
+    expect(screen.queryByText('STUDIO PERSONALIZZATO')).toBeNull();
+
+    // Select single-mode light preset 'paper-warm' -> locks mode toggle to SOLO LIGHT and updates live console CSS vars
     fireEvent.click(screen.getByTestId('theme-card-preset:paper-warm'));
     const modeBtn = screen.getByRole('button', { name: 'PRESET SOLO LIGHT' });
     expect((modeBtn as HTMLButtonElement).disabled).toBe(true);
     expect(modeBtn.textContent).toContain('SOLO LIGHT');
     expect(screen.getAllByText('CARTA CALDA · LIGHT').length).toBeGreaterThanOrEqual(1);
+    expect(document.documentElement.dataset.profileTheme).toBe('custom');
+    expect(document.documentElement.style.getPropertyValue('--ks-primary')).toBe('#B45309');
+    expect(screen.queryByText('STUDIO PERSONALIZZATO')).toBeNull();
 
     // Select dual-mode preset 'nord' -> starts on nord-light since mode is light, clicking again flips to nord-dark
     fireEvent.click(screen.getByTestId('theme-card-dual:nord'));
@@ -98,23 +104,86 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     fireEvent.click(screen.getByTestId('theme-card-dual:nord'));
     expect(screen.getAllByText('NORD · DARK').length).toBeGreaterThanOrEqual(1);
 
-    // One-shot apply to browser keeps override applied even when theme mode flips
-    fireEvent.click(screen.getByTestId('theme-card-preset:paper-warm'));
-    fireEvent.click(screen.getByRole('button', { name: 'APPLICA ANCHE A QUESTO BROWSER' }));
-    expect(document.documentElement.dataset.profileTheme).toBe('custom');
-    expect(document.documentElement.style.getPropertyValue('--ks-primary')).toBe('#B45309');
-
-    // Save theme -> persists normalized presetId + mode
-    fireEvent.click(screen.getByRole('button', { name: 'SALVA TEMA' }));
+    // Save persists normalized themeSettings and caches override for anti-FOUC
+    fireEvent.click(screen.getAllByRole('button', { name: 'SALVA TEMA' })[0]);
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledWith({
         themeSettings: expect.objectContaining({
           family: 'oled',
-          mode: 'light',
-          presetId: 'paper-warm',
+          mode: 'dark',
+          presetId: 'nord-dark',
+          customThemes: [],
         }),
       });
     });
+    expect(window.localStorage.getItem(PROFILE_THEME_OVERRIDE_KEY)).toBeTruthy();
+  });
+
+  it('supports creating, editing, renaming, and deleting additional customThemes synced with mobile', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <ThemeProvider>
+        <ThemeSyncSettingsCard
+          settings={DEFAULT_PROFILE_SYNC_SETTINGS}
+          saving={false}
+          onSave={onSave}
+        />
+      </ThemeProvider>
+    );
+
+    // Studio initially hidden
+    expect(screen.queryByText('STUDIO PERSONALIZZATO')).toBeNull();
+
+    // Create a new additional theme via modal
+    fireEvent.click(screen.getByRole('button', { name: 'NUOVO TEMA' }));
+    const createDialog = screen.getByRole('dialog', { name: 'CREA NUOVO TEMA' });
+    fireEvent.change(within(createDialog).getByLabelText('NOME TEMA'), {
+      target: { value: 'Midnight Gold' },
+    });
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'CREA E APRI STUDIO' }));
+
+    // Studio opens automatically in edit mode for the new theme while sticky preview stays visible
+    expect(screen.getByText('MODIFICA: MIDNIGHT GOLD')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'ANTEPRIMA TEMA FISSA' })).toBeTruthy();
+    expect(screen.getByText('TEMI AGGIUNTIVI CREATI (1 / 24)')).toBeTruthy();
+
+    // Rename inside studio and change primary hex
+    fireEvent.change(screen.getByLabelText('NOME TEMA:'), {
+      target: { value: 'Amber Night' },
+    });
+    expect(screen.getByText('MODIFICA: AMBER NIGHT')).toBeTruthy();
+    fireEvent.change(document.getElementById('studio-color-text-input')!, {
+      target: { value: '#F59E0B' },
+    });
+
+    // Save -> sends customThemes array with updated entry
+    fireEvent.click(screen.getAllByRole('button', { name: 'SALVA TEMA' })[0]);
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({
+        themeSettings: expect.objectContaining({
+          family: 'oled',
+          mode: 'dark',
+          customThemes: [
+            expect.objectContaining({
+              name: 'AMBER NIGHT',
+              mode: 'dark',
+              colors: expect.objectContaining({ primary: '#F59E0B' }),
+            }),
+          ],
+        }),
+      });
+    });
+
+    // Selecting a curated theme closes the studio automatically
+    fireEvent.click(screen.getByTestId('theme-card-core:oled'));
+    expect(screen.queryByText('MODIFICA: AMBER NIGHT')).toBeNull();
+
+    // Delete the custom theme via ConfirmModal
+    fireEvent.click(screen.getByRole('button', { name: 'ELIMINA TEMA AMBER NIGHT' }));
+    const deleteDialog = screen.getByRole('dialog', { name: 'ELIMINA TEMA AGGIUNTIVO' });
+    fireEvent.click(within(deleteDialog).getByRole('button', { name: 'ELIMINA' }));
+    expect(screen.getByText('TEMI AGGIUNTIVI CREATI (0 / 24)')).toBeTruthy();
   });
 
   it('CustomThemeStudio supports 19 tokens, independent dark/light switching, auto-derive, JSON import/export validation, and ConfirmModal reset', async () => {
@@ -185,7 +254,7 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     expect(screen.getByText(/0 \/ 19 TOKEN PERSONALIZZATI · MODALITÀ LIGHT/)).toBeTruthy();
 
     // Save keeps dark overrides intact while light was reset
-    fireEvent.click(screen.getByRole('button', { name: 'SALVA TEMA' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'SALVA TEMA' })[0]);
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledWith({
         themeSettings: expect.objectContaining({
@@ -198,11 +267,10 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
       });
     });
 
-    // Enable optional browser sync toggle writes localStorage flag
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'SINCRONIZZA TEMA CONSOLE CON IL PROFILO' })
-    );
-    expect(window.localStorage.getItem(PROFILE_THEME_SYNC_KEY)).toBe('true');
+    // Closing studio hides it while preview stays visible
+    fireEvent.click(screen.getByRole('button', { name: 'CHIUDI STUDIO' }));
+    expect(screen.queryByText('STUDIO PERSONALIZZATO')).toBeNull();
+    expect(screen.getByRole('complementary', { name: 'ANTEPRIMA TEMA FISSA' })).toBeTruthy();
   });
 
   it('NotificationsSettingsCard handles dependent disables and preserves false values on save', async () => {
@@ -279,7 +347,7 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     });
   });
 
-  it('SettingsView hub displays summaries for themes, notifications, and downloads and navigates to each sub-section', async () => {
+  it('SettingsView hub displays unified TEMI & PALETTE (no ASPETTO), notifications, and downloads summaries and navigates cleanly', async () => {
     vi.spyOn(api, 'pullLibrary').mockResolvedValue({
       serverTime: 1000,
       profile: { id: 'prof-1', name: 'Principale' },
@@ -328,9 +396,10 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
       expect(screen.getByText('CONFERMA ON')).toBeTruthy();
     });
 
-    // Navigate into themes, notifications, downloads, and ensure AppearanceSettingsCard still works
+    expect(screen.queryByRole('link', { name: /ASPETTO/i })).toBeNull();
+
     fireEvent.click(screen.getByRole('link', { name: /TEMI & PALETTE/i }));
-    expect(screen.getByText('TEMI, PRESET & PALETTE CUSTOM (SYNC)')).toBeTruthy();
+    expect(screen.getByText('TEMI, PRESET & PALETTE (CONSOLE + DISPOSITIVI)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'TORNA ALLA HUB IMPOSTAZIONI' }));
     fireEvent.click(screen.getByRole('link', { name: /NOTIFICHE/i }));
@@ -339,9 +408,5 @@ describe('Settings Sync Cards UI (Themes, Notifications, Downloads)', () => {
     fireEvent.click(screen.getByRole('link', { name: 'TORNA ALLA HUB IMPOSTAZIONI' }));
     fireEvent.click(screen.getByRole('link', { name: /DOWNLOAD/i }));
     expect(screen.getByText('DOWNLOAD EPISODI')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('link', { name: 'TORNA ALLA HUB IMPOSTAZIONI' }));
-    fireEvent.click(screen.getByRole('link', { name: /ASPETTO/i }));
-    expect(screen.getByText('ASPETTO & ACCENTI TEMA')).toBeTruthy();
   });
 });
